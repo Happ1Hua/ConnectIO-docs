@@ -41,6 +41,8 @@ connectio-segmentation-stage lut configs/05_lut.json
 connectio-segmentation-stage segmentation configs/06_segmentation.json
 ```
 
+When the ROI query returns no graph nodes, the LUT stage replaces the tables for the requested thresholds with empty mappings. The segmentation stage checks that the requested fragment region contains only background before writing an all-zero result. If the stage reports nonzero fragments, check the selected ROI, fragment source and graph before rebuilding the LUT.
+
 ## Resume or evaluate
 
 After an interruption, inspect the stage status and worker logs. Prediction recovery checks the checkpoint, geometry, input revision and completed blocks. If any have changed, use a fresh output. Keep source arrays and recovery records together. A new `run_dir` provides new logs but cannot recreate a lost merge graph.

@@ -41,6 +41,8 @@ connectio-segmentation-stage lut configs/05_lut.json
 connectio-segmentation-stage segmentation configs/06_segmentation.json
 ```
 
+如果查询的 ROI 内没有图节点，LUT 阶段会用空映射替换本次所选阈值的查找表。分割阶段会先检查片段区域是否全为背景，再写入全零结果。如果阶段报告存在非零片段，请检查 ROI、片段来源和合并图后再重新生成 LUT。
+
 ## 中断后续跑，或与标注比较
 
 中断后先查阶段状态和 worker 日志。恢复预测会核对权重、输入修订、几何和已完成的块。如果这些条件变化，另选输出位置。保留输入数组和恢复记录。新建 `run_dir` 可以另存日志，但恢复合并图仍需原数据库。

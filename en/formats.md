@@ -51,4 +51,6 @@ With at least 1000 × 1000 × 500 voxels, the example takes exactly that many fr
 - `resample_zarr` accepts either `target_resolution` or `scale_factors`. Use linear interpolation for intensity and `interpolation="nearest"` for integer labels. Choose a distinct `output_dataset_name` to keep the source array.
 - For a wide Precomputed source, `mode="large"` tiles XY and limits each spatial read to 128 MiB. `small` uses full-XY slabs and parallel read-ahead. Set `mode=None` to tune `max_batch_bytes`, `max_workers` or `xy_tile` yourself.
 
+`precomputed_to_zarr(..., overwrite=True)` stages the replacement array before publishing it. The existing dataset is preserved if validation, reading, or metadata publication fails. Allow enough disk space for both arrays during the import.
+
 To deliver a WEBKNOSSOS dataset, export each layer with `zarr2_to_zarr3`. Use `category="color"` for raw and `"segmentation"` for labels. Add layers sequentially so the root `datasource-properties.json` includes them all. Use `downsample_webknossos_layer` to add magnifications. Details on existing stores, axes and bounds are in [Zarr formats and coordinates]({{ "/en/zarr/" | relative_url }}).

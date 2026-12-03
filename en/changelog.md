@@ -13,6 +13,12 @@ The GUI supports TIFF preprocessing, volume operations, conversion, three model 
 
 In the November 6 cluster acceptance run, a 1000 × 1000 × 500 crop matched all 500 million source voxels. The operation checks exercised 46 GUI operations, mostly on smaller inputs. The run tested data transfer and file formats. It did not measure whole-volume inference throughput or model accuracy.
 
+### Postprocessing and recovery update
+
+- Synful supports a CREMI-style supervision mask with at least 50% coverage before augmentation and resamples crops that lose all supervision. Extraction verifies completed predictions before using cached results, rounds presynaptic positions on the source grid, and caps global connected-component extraction to the Slurm memory allocation. [Synful workflow]({{ "/en/synful/" | relative_url }})
+- Precomputed imports stage replacements before publishing them. Funke rebuilds LUTs for empty graphs and checks that fragments are all background before writing all-zero labels. [Conversion]({{ "/en/formats/" | relative_url }}), [segmentation]({{ "/en/lsd-guide/" | relative_url }})
+- The Slurm viewer retries status lookups. If status remains unavailable, it prints the job ID so you can manage the running job. [Slurm and viewers]({{ "/en/slurm/" | relative_url }})
+
 ## Package releases
 
 | Version | Change affecting a run |

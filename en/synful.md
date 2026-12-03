@@ -32,7 +32,9 @@ connectio-synful extract --config runs/synful/synful.json \
   --output-dir synful-results/roi-check
 ```
 
-Open `synapses/synapses.npz` for the candidate IDs, scores and endpoint positions. The exported `03.synapses.csv` labels its coordinates explicitly (`pre_z_nm` through `post_x_nm`). In `06.synapses.nml` each tree is one pair with two nodes and one edge. Check one point against a landmark in WEBKNOSSOS. NML uses integer **XYZ voxels at magnification 1**. Verify `export.axis_order`, voxel size and `export.origin_nm_xyz` if the overlay appears rotated or shifted. For standalone conversion:
+Keep `prediction.sqlite` alongside a Connectio `prediction.zarr`. Extraction checks the manifest and completed chunks before reading the prediction or reusing cached candidates. Presynaptic endpoints now round to the source voxel grid. To recompute older candidates, set `extraction.output_dir` to a fresh directory in the JSON config and keep the command's `--output-dir` pointed at the original prediction directory.
+
+Open `synapses.npz` for the candidate IDs, scores and endpoint positions. Its default directory is `synapses/` for `cc` and `nms`, or `synapses_global_cc/` for `cc-global`, inside the prediction output. The exported `03.synapses.csv` labels its coordinates explicitly (`pre_z_nm` through `post_x_nm`). In `06.synapses.nml` each tree is one pair with two nodes and one edge. Check one point against a landmark in WEBKNOSSOS. NML uses integer **XYZ voxels at magnification 1**. Verify `export.axis_order`, voxel size and `export.origin_nm_xyz` if the overlay appears rotated or shifted. For standalone conversion:
 
 ```bash
 python -m connectio.synapse_detection.synful_pytorch.io.nml \
@@ -46,16 +48,21 @@ python -m connectio.synapse_detection.synful_pytorch.io.nml \
 |---|---|
 | `method: "cc"` | Connected components above `threshold`; `score_type` can be `sum`, `mean`, `max`, or `count`. |
 | `method: "nms"` | Local maxima above `threshold`; score is a peak probability. |
+| `method: "cc-global"` | Finds connected components across the full prediction ROI. Components can cross prediction chunk boundaries. |
 | `score_threshold` | Discards detections whose method-specific score is not greater than this value. |
 | `context_nm` | Halo around extraction blocks. It must cover the NMS radius; a CC touching the halo edge raises an error instead of being silently truncated. |
 | `block_shape` | Extraction core in ZYX voxels. |
 | `min_distance_nm` | Minimum accepted pre/post distance. |
+
+For `cc-global`, `global_cc_memory_gib` sets the overall budget (default 96 GiB). A Slurm memory allocation can lower that budget. `global_cc_component_memory_gib` caps a component worker (default 16 GiB), and `global_cc_workers` caps concurrent workers (default 2). The extractor reduces concurrency or worker memory to fit the budget.
 
 Choose score thresholds separately for CC and NMS. `postprocessing.segmentation_file`, `segmentation_dataset` and `distance_threshold_nm` enable neuron-label and duplicate filtering. Review `04.filtered_synapses.csv` alongside the original candidates and `export_report.json`. For a full volume, omit both ROI flags and use a new output directory. `connectio-synful run` performs prediction, extraction and export in sequence.
 
 ## Train on an annotated crop
 
 Copy `connectio/synapse_detection/configs/synful.example.json` to `my-synful.json`. Supply an HDF5 crop with raw, neuron labels and CREMI `annotations/ids`, `annotations/locations` and `annotations/presynaptic_site/partners`. Set `splits.train` and `splits.validation` in absolute ZYX nm. Inspect the split counts before starting.
+
+For partially annotated data, set `data.mask_dataset` to the supervision mask, for example `volumes/masks/training`. The mask defaults to `data.gt_file`. Set `data.mask_file` if it is stored separately. The mask must share the raw ZYX voxel grid and contain the output crops. Training and sampled validation loss require at least 50% positive mask voxels in the output crop before augmentation. A crop without synapses can still provide background supervision. A crop with zero valid voxels after augmentation is resampled. [CREMI training code](https://doi.org/10.5281/zenodo.4635362)
 
 ```bash
 connectio-synful inspect --config my-synful.json
@@ -65,7 +72,7 @@ connectio-synful inspect --config my-synful.json
 connectio-synful train --config my-synful.json --device cuda --steps 100
 ```
 
-The training directory holds `metrics.jsonl`, `latest.pt` and periodic checkpoints. `--steps` counts additional steps. Use `--init-checkpoint` in a fresh directory for weights-only fine-tuning. To resume the optimizer and sample sequence:
+The training directory holds `metrics.jsonl`, `latest.pt` and periodic checkpoints. `--steps` counts additional steps. To start from weights saved before the supervision sampling change, use `--init-checkpoint` in a fresh directory. Exact resume requires the same mask and sampling rules.
 
 ```bash
 connectio-synful train --config my-synful.json --device cuda \
@@ -77,18 +84,22 @@ connectio-synful validate --config my-synful.json \
   --checkpoint synful-results/training/latest.pt --device cuda
 ```
 
-Validation reports precision, recall, F1 and endpoint errors for the configured holdout. Matching requires both endpoints within the tolerance. In the recorded `tests/synful_real` check, the validation ROI contained five annotated pairs. After two training steps there was one true positive, no false positives and four false negatives. This small run checks the data path and export. The checkpoint may overlap the annotated region. [Test procedure and results](https://github.com/Happ1Hua/ConnectIO/tree/main/tests/synful_real)
+The standalone `validate` command reports precision, recall, F1 and endpoint errors across the configured holdout ROI. Use a fully annotated holdout for these metrics because the command evaluates the entire ROI, including any regions outside the training mask. Matching requires both endpoints within the tolerance. In the recorded `tests/synful_real` check, the validation ROI contained five annotated pairs. After two training steps there was one true positive, no false positives and four false negatives. This small run checks the data path and export. The checkpoint may overlap the annotated region. [Test procedure and results](https://github.com/Happ1Hua/ConnectIO/tree/main/tests/synful_real)
 
-## If extraction or export stops
+## Troubleshoot training, extraction and export
 
 | Message or symptom | Likely cause and action |
 |---|---|
 | Missing `resolution` or “Expected ZYX volume” | Fix the input dataset key or metadata; the loader requires a 3D volume and valid ZYX voxel size. |
 | “Input shape must align with pooling grid” | Use a model-compatible input tile; check `inspect` after editing the shape. |
 | “No annotated posts in split” | Move or enlarge the GT ROI to include annotated posts while keeping it inside the label volume. |
+| “Cannot sample a supervised patch” | Check that the split contains output crops with at least 50% mask coverage. If positive sampling is enabled, check that supervised postsynaptic annotations lie inside those crops. |
 | “Output belongs to a different input/checkpoint/config” | Choose a new prediction or extraction output directory for the changed run. |
 | “Prediction is incomplete” | Resume `predict` with the same inputs until all blocks finish, then run `extract`. |
+| “Completed prediction manifest is missing” | Restore `prediction.sqlite` from the same prediction run, or predict into a new directory. |
+| “Completed prediction chunk is missing/changed” | Recreate the prediction in a new directory before extracting candidates. |
 | “CC exceeds extraction halo” | Increase `extraction.context_nm`; use a fresh extraction directory. |
+| “Global CC … exceeds the Slurm allocation” | Request more memory for the job or predict and extract a smaller ROI. |
 | NML “Off-grid/negative/nonfinite coordinate” | Check raw voxel size, physical origin, axis mapping, and candidate coordinates. |
 | NML appears rotated or displaced | Check `export.axis_order`, `export.origin_nm_xyz`, raw `resolution`/`offset`, and the WEBKNOSSOS dataset metadata together. |
 
