@@ -12,4 +12,4 @@ Internal 8×8×8 nm FIB-SEM LSD 450000 and ACRLSD 230000 baseline conversions. A
 
 - [English model and training documentation](https://happ1hua.github.io/ConnectIO-docs/en/segmentation/)
 - [中文模型与训练文档](https://happ1hua.github.io/ConnectIO-docs/zh/segmentation/)
-- Machine-readable metadata: [manifest.json](https://github.com/Happ1Hua/ConnectIO/blob/codex/connectio-gui-v1/connectio/segmentation/models/spider/manifest.json)
+- Machine-readable metadata: [manifest.json](https://github.com/Happ1Hua/ConnectIO/blob/main/connectio/segmentation/models/spider/manifest.json)

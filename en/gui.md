@@ -17,6 +17,14 @@ On your computer, run `ssh -N -L 8765:127.0.0.1:8765 USER@GUI_HOST` and open the
 
 The monitor queries your Slurm account for the past seven days and reads retained submissions from `.connectio_slurm` and the GUI registry. Pass `--job-dir /path/to/jobs` for a custom submission root or `--state-dir` for a different GUI registry. Older CLI jobs and jobs submitted directly with sbatch may have only scheduler parameters. For LSD and Synful training losses or checkpoints, open the training output directory.
 
+## Submit a four-slice test from Python
+
+On the login node, change to a writable directory on shared storage. Start `connectio-gui --workspace "$PWD"` in one terminal, then run the example below from the same directory in a second terminal. Use a Python environment with the conversion dependencies installed and accessible on the compute node. Set `CONNECTIO_CPU_PARTITION` in the submitting terminal if your cluster uses a different CPU partition.
+
+{% include agent-smoke-job.md %}
+
+The first printed line is the Slurm ID. Pass it to the read-only API below and select the same ID in the browser. Check for `COMPLETED`, one CPU, 2 GiB, `volumes/raw` and the requested resolution of `[8, 8, 40]` nm. At the output path on the second line, the four PNGs produce a `32 × 32 × 4` XYZ array of type `uint8`. Short jobs can finish between polls.
+
 ## Read job status from an agent
 
 Use the same loopback address and token as the browser. Set `CONNECTIO_MONITOR_TOKEN` in the calling process to the value after `#token=` in the startup URL. Keep it out of prompts and logs. The API accepts GET requests.

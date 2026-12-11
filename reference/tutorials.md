@@ -21,10 +21,10 @@ GUI 用户可通过表单执行 25 项教程前序操作，查看 QC 报告；�
 ## WEBKNOSSOS 数据集
 
 - [Neuroglancer 查看 Zarr2 / WEBKNOSSOS Zarr3](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-visualization/)：支持分片 Zarr3、倍率选择和全局坐标 ROI，沿用现有本地/Slurm 启动入口。
-- [Zarr2 → Zarr3](https://github.com/Happ1Hua/ConnectIO/blob/codex/connectio-gui-v1/tutorials/zarr2_to_zarr3.py)：从 raw/segmentation Zarr2 数组新建 WEBKNOSSOS dataset；可选附加 agglomerate mappings，并在转换后为 segmentation 生成粗倍率。
-- [为已有 dataset 补倍率](https://github.com/Happ1Hua/ConnectIO/blob/codex/connectio-gui-v1/tutorials/webknossos_downsample.py)：仅对指定的 Zarr3 图层调用 WEBKNOSSOS 官方 CLI，适合已有 WKW raw + Zarr3 segmentation 的数据集；默认经 Slurm 提交。
-- [segmentation 阶段配置](https://github.com/Happ1Hua/ConnectIO/blob/codex/connectio-gui-v1/connectio/segmentation/configs/stages/06_webknossos_agglomerate.example.json)：将 `output_type` 设为 `agglomerate` 生成可切换 threshold 的 ID Mapping；固定阈值结果使用 `output_type="segmentation"`。
-- [独立降采样阶段配置](https://github.com/Happ1Hua/ConnectIO/blob/codex/connectio-gui-v1/connectio/segmentation/configs/stages/07_webknossos_downsample.example.json)：修改 `dataset_path` 后运行 `connectio-segmentation-stage webknossos-downsample <配置文件>`。
+- [Zarr2 → Zarr3](https://github.com/Happ1Hua/ConnectIO/blob/main/tutorials/zarr2_to_zarr3.py)：从 raw/segmentation Zarr2 数组新建 WEBKNOSSOS dataset；可选附加 agglomerate mappings，并在转换后为 segmentation 生成粗倍率。
+- [为已有 dataset 补倍率](https://github.com/Happ1Hua/ConnectIO/blob/main/tutorials/webknossos_downsample.py)：仅对指定的 Zarr3 图层调用 WEBKNOSSOS 官方 CLI，适合已有 WKW raw + Zarr3 segmentation 的数据集；默认经 Slurm 提交。
+- [segmentation 阶段配置](https://github.com/Happ1Hua/ConnectIO/blob/main/connectio/segmentation/configs/stages/06_webknossos_agglomerate.example.json)：将 `output_type` 设为 `agglomerate` 生成可切换 threshold 的 ID Mapping；固定阈值结果使用 `output_type="segmentation"`。
+- [独立降采样阶段配置](https://github.com/Happ1Hua/ConnectIO/blob/main/connectio/segmentation/configs/stages/07_webknossos_downsample.example.json)：修改 `dataset_path` 后运行 `connectio-segmentation-stage webknossos-downsample <配置文件>`。
 
 请先修改示例路径。agglomerate mapping 使用的 segmentation 底层必须是对应的 dense fragments，不能直接改用原始稀疏 ID 标签。`datasource-properties.json` 位于 dataset 根目录；发布到 WEBKNOSSOS 时保留完整目录，并确认 datastore 账户有读取权限。详见[中文分割文档](https://happ1hua.github.io/ConnectIO-docs/zh/segmentation/)。
 

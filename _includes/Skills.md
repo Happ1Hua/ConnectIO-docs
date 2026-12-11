@@ -20,4 +20,6 @@ Use the [Synful workflow](https://happ1hua.github.io/ConnectIO-docs/en/synful/) 
 
 Use the [job monitor](https://happ1hua.github.io/ConnectIO-docs/en/gui/) with the submission workspace. Match the Slurm ID, state, resources and recorded parameters. For a training-loss question, read the training output. Distinguish missing parameters, an unavailable scheduler and a failed job when reporting results.
 
+For a Slurm smoke test, run the [four-slice submission example](https://happ1hua.github.io/ConnectIO-docs/en/gui/#submit-a-four-slice-test-from-python) with the monitor and submission pointed at the same shared workspace. Capture `job.job_id` and the output path. Compare the API response with the matching GUI row, then read back `volumes/raw` and check its shape, dtype and voxel spacing.
+
 For automated monitoring, retain the Slurm ID from the submission tool. Send the startup token as a Bearer header to `GET /api/jobs/{job_id}` over the loopback connection. Poll at 15-second intervals. Read `GET /api/jobs` for discovery and the `scheduler_unavailable` flag. Report missing application parameters as unknown. The monitor exposes read operations only.

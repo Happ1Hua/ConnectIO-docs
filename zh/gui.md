@@ -17,6 +17,14 @@ connectio-gui --workspace /path/to/project
 
 监控页从 Slurm 查询本账号近七天的作业，还会读取工作区内保留的 `.connectio_slurm` 提交记录与 GUI 运行记录。自定义作业目录用 `--job-dir /path/to/jobs` 指定，自定义 GUI 记录目录用 `--state-dir` 指定。旧版 CLI 与直接通过 sbatch 提交的作业可能只有调度参数。查看 LSD 或 Synful 的训练损失和 checkpoint，请打开对应训练输出目录。
 
+## 从 Python 提交四张切片的测试作业
+
+在登录节点进入一个可写的共享目录。在一个终端运行 `connectio-gui --workspace "$PWD"`，再从第二个终端的同一目录运行下面的示例。Python 环境需装好转换依赖，并能从计算节点访问。如果集群使用其他 CPU 分区，在提交终端设置 `CONNECTIO_CPU_PARTITION`。
+
+{% include agent-smoke-job.md %}
+
+输出第一行是 Slurm 作业号。用它查询下方只读 API，并在浏览器中选中同一个编号。完成后，核对状态 `COMPLETED`、1 个 CPU、2 GiB 内存、数据集 `volumes/raw` 和体素间距 `[8, 8, 40]` nm。第二行给出 Zarr 输出路径；其中应有一个 `32 × 32 × 4` 的 XYZ 数组，类型为 `uint8`。短作业可能在两次查询之间完成。
+
 ## 从大模型工具读取作业状态
 
 工具与浏览器使用同一服务地址。将启动链接中 `#token=` 后的值放入调用进程的环境变量 `CONNECTIO_MONITOR_TOKEN`，避免写入提示词或日志。接口接受 GET 请求。

@@ -12,9 +12,9 @@ PyTorch LSD/ACRLSD 神经元分割；后处理分为独立的 watershed、agglom
 
 - [English documentation](https://happ1hua.github.io/ConnectIO-docs/en/segmentation/)
 - [中文文档](https://happ1hua.github.io/ConnectIO-docs/zh/segmentation/)
-- [Stage configuration examples](https://github.com/Happ1Hua/ConnectIO/tree/codex/connectio-gui-v1/connectio/segmentation/configs/stages)
+- [Stage configuration examples](https://github.com/Happ1Hua/ConnectIO/tree/main/connectio/segmentation/configs/stages)
 
-For WEBKNOSSOS review, choose `output_type="agglomerate"` in the segmentation stage for selectable threshold ID mappings, or keep the default `output_type="segmentation"` for one fixed threshold. If coarse zoom levels cannot render a mapping, run the independent `webknossos-downsample` stage on the Zarr3 segmentation layer; the WKW raw layer need not change. See the [runnable tutorials](https://happ1hua.github.io/ConnectIO-docs/reference/tutorials/) and [stage configuration](https://github.com/Happ1Hua/ConnectIO/blob/codex/connectio-gui-v1/connectio/segmentation/configs/stages/07_webknossos_downsample.example.json).
+For WEBKNOSSOS review, choose `output_type="agglomerate"` in the segmentation stage for selectable threshold ID mappings, or keep the default `output_type="segmentation"` for one fixed threshold. If coarse zoom levels cannot render a mapping, run the independent `webknossos-downsample` stage on the Zarr3 segmentation layer; the WKW raw layer need not change. See the [runnable tutorials](https://happ1hua.github.io/ConnectIO-docs/reference/tutorials/) and [stage configuration](https://github.com/Happ1Hua/ConnectIO/blob/main/connectio/segmentation/configs/stages/07_webknossos_downsample.example.json).
 
 WEBKNOSSOS 审查可选 `output_type="agglomerate"`（可切换阈值）或默认的 `output_type="segmentation"`（固定阈值）。若粗倍率下无法显示 ID Mapping，对 Zarr3 segmentation 运行独立的 `webknossos-downsample` 阶段即可；WKW raw 无需更改。
 

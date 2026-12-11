@@ -14,4 +14,4 @@ Set `CONNECTIO_EXECUTION_BACKEND=local` for a workstation, or select `--backend 
 
 - [English documentation](https://happ1hua.github.io/ConnectIO-docs/en/slurm/)
 - [中文文档](https://happ1hua.github.io/ConnectIO-docs/zh/slurm/)
-- [Covered entry points](https://github.com/Happ1Hua/ConnectIO/blob/codex/connectio-gui-v1/connectio/execution/coverage.json)
+- [Covered entry points](https://github.com/Happ1Hua/ConnectIO/blob/main/connectio/execution/coverage.json)
