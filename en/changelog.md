@@ -7,9 +7,9 @@ permalink: /en/changelog/
 
 # Release notes
 
-## GUI preview branch
+## Job monitor
 
-The GUI branch now provides a read-only job monitor and JSON API. [Monitor submitted jobs]({{ "/en/gui/" | relative_url }}).
+ConnectIO now provides a read-only job monitor and JSON API. [Monitor submitted jobs]({{ "/en/gui/" | relative_url }}).
 
 In the November 6 cluster acceptance run, a 1000 × 1000 × 500 crop matched all 500 million source voxels. The operation checks exercised 46 GUI operations, mostly on smaller inputs. The run tested data transfer and file formats. It did not measure whole-volume inference throughput or model accuracy.
 
