@@ -1,0 +1,21 @@
+# Working with ConnectIO
+
+Use the [manual index](https://happ1hua.github.io/ConnectIO-docs/llms.txt) to choose the chapter for the requested task. The English and Chinese manuals describe the same workflows.
+
+## Install and select the backend
+
+1. Identify the installed checkout and available commands with `python -m pip show connectio` and the relevant command's `--help`.
+2. On a workstation, use `CONNECTIO_EXECUTION_BACKEND=local` for commands supporting the backend switch. On Slurm, identify the partition, environment and resource request before submission.
+3. Follow the [first conversion](https://happ1hua.github.io/ConnectIO-docs/en/getting-started/) to check the installation with four PNG slices.
+
+## Segment a volume
+
+Inspect the input array path, axis order, voxel size and physical offset. Choose the [LSD/ACRLSD stage](https://happ1hua.github.io/ConnectIO-docs/en/pipeline/) matching the available input (raw, affinities or fragments). Use [Mito](https://happ1hua.github.io/ConnectIO-docs/en/mito/) for mitochondrial instances. Record the config and checkpoint. Check a small ROI and its alignment before running the whole volume.
+
+## Detect synapses
+
+Use the [Synful workflow](https://happ1hua.github.io/ConnectIO-docs/en/synful/) to inspect the config and paired checkpoint. Confirm ZYX geometry and the export axis mapping. Keep predictions with their configuration so extraction can be repeated independently.
+
+## Inspect a submitted job
+
+Use the [job monitor](https://happ1hua.github.io/ConnectIO-docs/en/gui/) with the submission workspace. Match the Slurm ID, state, resources and recorded parameters. For a training-loss question, read the training output. Distinguish missing parameters, an unavailable scheduler and a failed job when reporting results.

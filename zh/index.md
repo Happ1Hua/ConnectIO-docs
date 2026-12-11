@@ -11,7 +11,7 @@ permalink: /zh/
 
 ## 第一次使用
 
-在 Linux 工作站上，可以[用 Python 做首次转换]({{ "/zh/getting-started/" | relative_url }})。在 Slurm 集群上，可以[在图形工作台提交示例作业]({{ "/zh/gui/" | relative_url }})。两个示例都用软件自带的四张 PNG，输出尺寸均为 32 × 32 × 4。
+在工作站上，可先[安装 ConnectIO 并转换四张示例切片]({{ "/zh/getting-started/" | relative_url }})。在集群上，[打开作业监控页]({{ "/zh/gui/" | relative_url }})查看已提交作业。
 
 ## 模块
 

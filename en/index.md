@@ -11,7 +11,7 @@ ConnectIO turns electron microscopy stacks into volumes you can inspect in Neuro
 
 ## Getting started
 
-On a Linux workstation, [install and convert a stack in Python]({{ "/en/getting-started/" | relative_url }}). On a Slurm cluster, [submit the sample job from the GUI]({{ "/en/gui/" | relative_url }}). Both tutorials use four bundled PNG slices and produce the same 32 × 32 × 4 array.
+On a workstation, [install ConnectIO and convert four example slices]({{ "/en/getting-started/" | relative_url }}). On a cluster, [open the job monitor]({{ "/en/gui/" | relative_url }}) to inspect a submitted job.
 
 ## Modules
 

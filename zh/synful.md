@@ -107,3 +107,8 @@ connectio-synful validate --config my-synful.json \
 {: #design-choice}
 
 先在一个小区域导出未过滤的配对，把前后端分别叠回原图，核对位移方向与轴序。再用神经元标签过滤并对照两份候选表。如果一对看起来合理的端点被删掉，查看两端落在哪些神经元 ID 上。分割中的一次误合并，就可能让两个端点被当成属于同一个神经元。
+
+## 技术资料
+
+- [ConnectIO synapse detection / 突触检测](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-synapse-detection/)
+- [Synful PyTorch in ConnectIO](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-synapse-detection-synful-pytorch/)

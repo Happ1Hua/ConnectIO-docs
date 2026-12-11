@@ -21,3 +21,9 @@ When moving an experiment to a newer installation, keep its raw data, configurat
 ## What was checked
 
 The recorded suite ran 400 tests, including a small MongoDB/Daisy/Funke workflow. Checks included missing or changed prediction chunks, interrupted writes and exports, NML references, all six axis permutations, and sparse uint64 labels. The record covers local runs. Cross-node operation and recovery after power failure require separate verification. [26.11.02 validation record]({{ "/validation/audit-26.11.02.json" | relative_url }})
+
+## Reference notes
+
+- [ConnectIO tests / 测试](https://happ1hua.github.io/ConnectIO-docs/reference/tests/)
+- [Synful real-data end-to-end test / Synful 真实数据端到端测试](https://happ1hua.github.io/ConnectIO-docs/reference/tests-synful-real/)
+- [E1Sp5D3 real-data integration run — 2026-10-03](https://happ1hua.github.io/ConnectIO-docs/reference/tests-synful-real-results/)

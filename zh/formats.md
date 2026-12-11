@@ -54,3 +54,8 @@ crop_zarr(
 `precomputed_to_zarr(..., overwrite=True)` 先将替换数组写到暂存目录，再发布到目标位置。如果校验、读取或发布元数据失败，已有数据集会保留。导入期间请为新旧两个数组预留磁盘空间。
 
 向 WEBKNOSSOS 交付时用 `zarr2_to_zarr3` 逐层导出，原图使用 `category="color"`，标签使用 `"segmentation"`。各层依次写入，根目录的 `datasource-properties.json` 才能记录完整。添加低分辨率层可用 `downsample_webknossos_layer`。已有容器、轴和包围盒的处理见 [Zarr 格式与坐标]({{ "/zh/zarr/" | relative_url }})。
+
+## 技术资料
+
+- [ConnectIO tutorials](https://happ1hua.github.io/ConnectIO-docs/reference/tutorials/)
+- [Neuroglancer Zarr 可视化](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-visualization/)

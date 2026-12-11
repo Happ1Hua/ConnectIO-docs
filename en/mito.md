@@ -101,3 +101,8 @@ connectio-mito convert \
 {: #design-choice}
 
 Use the model-grid probabilities to investigate a missed mitochondrion. The foreground and contour channels show whether it disappeared during prediction or was lost at watershed. To compare an instance with the original slices, open the restored native-grid labels. Nearest-neighbour restoration preserves instance IDs. The finer Z spacing in the restored array adds no information to the prediction.
+
+## Reference notes
+
+- [Mitochondrial instance segmentation / 线粒体实例分割](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-mito-segmentation/)
+- [Joint digspider + E1Sp5D3 Mito checkpoint](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-mito-segmentation-models-joint/)

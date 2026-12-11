@@ -64,3 +64,8 @@ The [tutorial directory](https://github.com/Happ1Hua/ConnectIO/tree/main/tutoria
 {: #design-choice}
 
 Run the pilot on a few normalized slices before committing the whole stack. Compare a dim membrane and a relatively uniform patch of tissue in the same fields of view. Keep the enhancement if it helps trace the membrane without turning background variation into apparent edges. If normalization alone gives enough contrast, pass the normalized slices directly to alignment.
+
+## Reference notes
+
+- [ConnectIO alignment](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-alignment/)
+- [ConnectIO preprocessing](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-preprocessing/)

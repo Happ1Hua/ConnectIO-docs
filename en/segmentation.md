@@ -51,3 +51,8 @@ connectio-segmentation-stage webknossos-downsample \
 ```
 
 This adds label magnifications using the WEBKNOSSOS downsampler. Set the coarsest magnitude to match raw. If the datastore shows “Not imported yet”, check that its runtime account can traverse the mounted directory and read `datasource-properties.json`, metadata and chunks. Trigger a disk scan and inspect the datastore import log.
+
+## Reference notes
+
+- [ConnectIO segmentation](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-segmentation/)
+- [Spider model assets](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-segmentation-models-spider/)

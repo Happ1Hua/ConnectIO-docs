@@ -64,3 +64,8 @@ connectio-align --input clahe/tiffs --output aligned --method phase
 {: #design-choice}
 
 先在少数归一化切片上试参数。对照同一视野里一段较暗的膜和一块灰度均匀的组织，看膜能否连续辨认，也看背景起伏是否被放大成了假边缘。如果归一化后已经看得清膜，就直接用这批切片做对齐。
+
+## 技术资料
+
+- [ConnectIO alignment](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-alignment/)
+- [ConnectIO preprocessing](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-preprocessing/)

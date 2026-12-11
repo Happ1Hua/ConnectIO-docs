@@ -57,3 +57,7 @@ The connection record includes `LOCAL_URL` and an SSH tunnel command. Some insta
 `connectio-view --backend local --viewer-type zarr --zarr-path /data/raw.zarr --datasets volumes/raw` starts a viewer from the installed package. In Slurm mode it follows logs and prints connection links directly in the terminal; `--login-host` and `--local-port` enable SSH tunnel instructions. On Windows copy `LOCAL_TUNNEL` (`ssh -F NUL -N ...`); on Linux/macOS copy `LOCAL_TUNNEL_POSIX` (`ssh -F /dev/null -N ...`). Both ignore extra forwarding rules in SSH configuration. Press Ctrl+C in the local SSH terminal to close the tunnel when finished. Press Ctrl+C in the Connectio terminal to cancel its viewer job. The launcher reports the job ID if Slurm status remains unavailable, so you can reconnect or cancel it later. `launch_neuroglancer(..., wait=False)` returns a `SlurmJob` for caller management. Low-level `view_*` functions still create local viewer objects directly.
 
 For HDF5, Precomputed and synapse overlays see the [viewer tutorial scripts]({{ "/en/modules/" | relative_url }}).
+
+## Reference notes
+
+- [ConnectIO local and Slurm execution](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-execution/)

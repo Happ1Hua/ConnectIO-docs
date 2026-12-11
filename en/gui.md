@@ -1,11 +1,23 @@
 ---
 layout: default
-title: GUI workbench
+title: Job monitor
 lang: en
 permalink: /en/gui/
 ---
 
-# Submit a job from the browser
+# Monitor submitted jobs
+
+On the login host, start the monitor in the directory from which you submitted the jobs.
+
+```bash
+connectio-gui --workspace /path/to/project
+```
+
+On your computer, run `ssh -N -L 8765:127.0.0.1:8765 USER@GUI_HOST` and open the full URL printed by ConnectIO, including its token. Select a job to see its ID, state, requested resources and recorded parameters. Search by job ID, name or state. The view refreshes every 15 seconds.
+
+The monitor queries your Slurm account for the past seven days and reads retained submissions from `.connectio_slurm` and the GUI registry. Pass `--job-dir /path/to/jobs` for a custom submission root or `--state-dir` for a different GUI registry. Older CLI jobs and jobs submitted directly with sbatch may have only scheduler parameters. For LSD and Synful training losses or checkpoints, open the training output directory.
+
+## Optional submission workbench
 
 Choose a writable workspace on storage shared with the compute nodes. You can edit a plan and save a draft as soon as the workbench starts. Submitting a job requires the Slurm client on the host running the service.
 
@@ -14,7 +26,7 @@ Choose a writable workspace on storage shared with the compute nodes. You can ed
 Run this on the service host, substituting your workspace for `/path/to/project`. If the command is missing, follow the [installation instructions]({{ "/en/getting-started/" | relative_url }}) for the GUI checkout. The equivalent module entry point is `python -m connectio.gui`.
 
 ```bash
-connectio-gui --workspace /path/to/project --port 8765
+connectio-gui --workbench --workspace /path/to/project --port 8765
 ```
 
 In another terminal **on your computer**, forward the port to the host where you started the GUI. Replace `USER@GUI_HOST` with your login and that hostname. Leave the tunnel open.

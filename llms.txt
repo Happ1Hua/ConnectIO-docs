@@ -1,0 +1,47 @@
+# ConnectIO
+
+> Electron microscopy volume preparation, segmentation and synapse detection with Python and Slurm.
+
+## Agent instructions
+
+- [Skills.md](https://happ1hua.github.io/ConnectIO-docs/Skills.md): Workflow selection and checks.
+
+## English manual
+
+- [Migration notes](https://happ1hua.github.io/ConnectIO-docs/en/audit/)
+- [The digspider experiment](https://happ1hua.github.io/ConnectIO-docs/en/case-study/)
+- [Release notes](https://happ1hua.github.io/ConnectIO-docs/en/changelog/)
+- [Conversion, crop and resampling](https://happ1hua.github.io/ConnectIO-docs/en/formats/)
+- [Install and convert a stack](https://happ1hua.github.io/ConnectIO-docs/en/getting-started/)
+- [Job monitor](https://happ1hua.github.io/ConnectIO-docs/en/gui/)
+- [User manual](https://happ1hua.github.io/ConnectIO-docs/en/)
+- [From affinities to labels](https://happ1hua.github.io/ConnectIO-docs/en/lsd-guide/)
+- [Mitochondrial segmentation](https://happ1hua.github.io/ConnectIO-docs/en/mito/)
+- [Weights and inference configs](https://happ1hua.github.io/ConnectIO-docs/en/models/)
+- [Prepare a TIFF stack](https://happ1hua.github.io/ConnectIO-docs/en/modules/)
+- [Memory and recovery](https://happ1hua.github.io/ConnectIO-docs/en/optimization/)
+- [Neuron segmentation stages](https://happ1hua.github.io/ConnectIO-docs/en/pipeline/)
+- [LSD training and label export](https://happ1hua.github.io/ConnectIO-docs/en/segmentation/)
+- [Local and Slurm execution](https://happ1hua.github.io/ConnectIO-docs/en/slurm/)
+- [Synapse detection](https://happ1hua.github.io/ConnectIO-docs/en/synful/)
+- [Zarr formats and coordinates](https://happ1hua.github.io/ConnectIO-docs/en/zarr/)
+
+## 中文手册
+
+- [升级与恢复](https://happ1hua.github.io/ConnectIO-docs/zh/audit/)
+- [digspider 实验记录](https://happ1hua.github.io/ConnectIO-docs/zh/case-study/)
+- [版本记录](https://happ1hua.github.io/ConnectIO-docs/zh/changelog/)
+- [转换、裁剪与重采样](https://happ1hua.github.io/ConnectIO-docs/zh/formats/)
+- [安装与首次转换](https://happ1hua.github.io/ConnectIO-docs/zh/getting-started/)
+- [作业监控](https://happ1hua.github.io/ConnectIO-docs/zh/gui/)
+- [使用手册](https://happ1hua.github.io/ConnectIO-docs/zh/)
+- [从亲和图生成标签](https://happ1hua.github.io/ConnectIO-docs/zh/lsd-guide/)
+- [线粒体分割](https://happ1hua.github.io/ConnectIO-docs/zh/mito/)
+- [权重与推理配置](https://happ1hua.github.io/ConnectIO-docs/zh/models/)
+- [从 TIFF 切片准备原图](https://happ1hua.github.io/ConnectIO-docs/zh/modules/)
+- [内存与续跑](https://happ1hua.github.io/ConnectIO-docs/zh/optimization/)
+- [神经元分割流程](https://happ1hua.github.io/ConnectIO-docs/zh/pipeline/)
+- [LSD 训练与标签导出](https://happ1hua.github.io/ConnectIO-docs/zh/segmentation/)
+- [本机与 Slurm 执行](https://happ1hua.github.io/ConnectIO-docs/zh/slurm/)
+- [突触检测](https://happ1hua.github.io/ConnectIO-docs/zh/synful/)
+- [Zarr 格式与坐标](https://happ1hua.github.io/ConnectIO-docs/zh/zarr/)

@@ -21,3 +21,9 @@ permalink: /zh/audit/
 ## 当时做了哪些验证
 
 记录包含 400 项测试，其中有一条小体积 MongoDB/Daisy/Funke 流程。检查项涵盖已完成块丢失或被改写、写入与导出被打断、NML 引用、六种轴序排列及稀疏 uint64 标签。这组结果来自本地运行。跨节点运行与突然断电后的恢复需另行验证。[26.11.02 验证记录]({{ "/validation/audit-26.11.02.json" | relative_url }})
+
+## 技术资料
+
+- [ConnectIO tests / 测试](https://happ1hua.github.io/ConnectIO-docs/reference/tests/)
+- [Synful real-data end-to-end test / Synful 真实数据端到端测试](https://happ1hua.github.io/ConnectIO-docs/reference/tests-synful-real/)
+- [E1Sp5D3 real-data integration run — 2026-10-03](https://happ1hua.github.io/ConnectIO-docs/reference/tests-synful-real-results/)

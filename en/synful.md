@@ -107,3 +107,8 @@ The standalone `validate` command reports precision, recall, F1 and endpoint err
 {: #design-choice}
 
 First export unfiltered pairs on a small region. Locate both endpoints on raw and check that their displacement follows the intended axes. Then compare the filtered and unfiltered lists. If a plausible pair disappears, inspect the neuron labels under both endpoints. A merge in the neuron segmentation can make two partners look like a single neuron.
+
+## Reference notes
+
+- [ConnectIO synapse detection / 突触检测](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-synapse-detection/)
+- [Synful PyTorch in ConnectIO](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-synapse-detection-synful-pytorch/)

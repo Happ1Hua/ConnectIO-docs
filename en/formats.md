@@ -54,3 +54,8 @@ With at least 1000 × 1000 × 500 voxels, the example takes exactly that many fr
 `precomputed_to_zarr(..., overwrite=True)` stages the replacement array before publishing it. The existing dataset is preserved if validation, reading, or metadata publication fails. Allow enough disk space for both arrays during the import.
 
 To deliver a WEBKNOSSOS dataset, export each layer with `zarr2_to_zarr3`. Use `category="color"` for raw and `"segmentation"` for labels. Add layers sequentially so the root `datasource-properties.json` includes them all. Use `downsample_webknossos_layer` to add magnifications. Details on existing stores, axes and bounds are in [Zarr formats and coordinates]({{ "/en/zarr/" | relative_url }}).
+
+## Reference notes
+
+- [ConnectIO tutorials](https://happ1hua.github.io/ConnectIO-docs/reference/tutorials/)
+- [Neuroglancer Zarr 可视化](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-visualization/)

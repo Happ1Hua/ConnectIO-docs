@@ -1,11 +1,23 @@
 ---
 layout: default
-title: 图形工作台
+title: 作业监控
 lang: zh
 permalink: /zh/gui/
 ---
 
-# 在浏览器里提交第一份作业
+# 查看已提交作业
+
+在登录节点启动监控页，把工作目录指向提交作业时使用的目录。
+
+```bash
+connectio-gui --workspace /path/to/project
+```
+
+在自己的电脑上运行 `ssh -N -L 8765:127.0.0.1:8765 USER@GUI_HOST`，打开服务打印的完整链接，保留其中的 token。按作业号、名称或状态筛选，点选作业即可查看状态、申请的资源和已记录的运行参数。页面每 15 秒刷新一次，右上角可切换中英文。
+
+监控页从 Slurm 查询本账号近七天的作业，还会读取工作区内保留的 `.connectio_slurm` 提交记录与 GUI 运行记录。自定义作业目录用 `--job-dir /path/to/jobs` 指定，自定义 GUI 记录目录用 `--state-dir` 指定。旧版 CLI 与直接通过 sbatch 提交的作业可能只有调度参数。查看 LSD 或 Synful 的训练损失和 checkpoint，请打开对应训练输出目录。
+
+## 可选的提交工作台
 
 工作台读取集群上的文件。准备一个自己有写权限、计算节点也能访问的工作目录。只试用界面时可检查计划、保存草稿；要执行作业，需要能在服务节点调用 Slurm。
 
@@ -14,7 +26,7 @@ permalink: /zh/gui/
 在启动服务的节点上运行下面的命令，把 `/path/to/project` 换成自己的工作目录。若找不到 `connectio-gui`，先按[安装说明]({{ "/zh/getting-started/" | relative_url }})安装含 GUI 的版本，也可用 `python -m connectio.gui` 作为入口。
 
 ```bash
-connectio-gui --workspace /path/to/project --port 8765
+connectio-gui --workbench --workspace /path/to/project --port 8765
 ```
 
 在自己的电脑上另开终端，将 `USER@GUI_HOST` 换成账号和**实际运行 GUI 的主机**。保持这个 SSH 窗口开启。

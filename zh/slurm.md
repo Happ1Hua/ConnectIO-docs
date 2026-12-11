@@ -57,3 +57,7 @@ print(job.job_id, job.directory)
 `connectio-view --backend local --viewer-type zarr --zarr-path /data/raw.zarr --datasets volumes/raw` 可直接启动查看器，不需要源码仓库中的 shell 启动器。Slurm 模式提交后直接在终端跟随日志、显示链接；可用 `--login-host` 和 `--local-port` 打印 SSH 隧道说明。Windows 复制 `LOCAL_TUNNEL`（`ssh -F NUL -N ...`），Linux/macOS 复制 `LOCAL_TUNNEL_POSIX`（`ssh -F /dev/null -N ...`），均忽略 SSH 配置中的额外转发。查看结束后，在本机 SSH 终端按 Ctrl+C 关闭隧道。在运行 `connectio-view` 或 `launch_neuroglancer` 的终端按 Ctrl+C 可取消查看器作业。若 Slurm 状态持续不可用，启动器会报告作业号，便于稍后查看或取消。`launch_neuroglancer(..., wait=False)` 返回可自行管理的 `SlurmJob`。底层 `view_*` 函数继续直接创建本地 viewer 对象。
 
 HDF5、Precomputed 与突触叠加脚本见[教程脚本索引]({{ "/zh/modules/" | relative_url }})。
+
+## 技术资料
+
+- [ConnectIO local and Slurm execution](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-execution/)

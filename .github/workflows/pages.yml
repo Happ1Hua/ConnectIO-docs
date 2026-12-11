@@ -20,6 +20,13 @@ jobs:
         with:
           source: ./
           destination: ./_site
+      - name: Publish raw agent instructions and check documentation entry points
+        run: |
+          cp Skills.md _site/Skills.md
+          for page in en/index.html zh/index.html en/gui/index.html zh/gui/index.html llms.txt Skills.md; do
+            test -s "_site/$page"
+          done
+          python3 .github/check_site.py
       - uses: actions/upload-pages-artifact@v4
   deploy:
     needs: build

@@ -101,3 +101,8 @@ connectio-mito convert \
 {: #design-choice}
 
 发现线粒体漏分时，先在模型网格上看前景与轮廓两个通道，再和分水岭结果比较，就能判断问题出现在哪一步。要对照原始切片里的具体结构，再打开还原到原网格的实例标签。最近邻还原可以保留实例 ID；即使还原后的 Z 间距更细，预测本身的细节仍由模型网格决定。
+
+## 技术资料
+
+- [Mitochondrial instance segmentation / 线粒体实例分割](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-mito-segmentation/)
+- [Joint digspider + E1Sp5D3 Mito checkpoint](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-mito-segmentation-models-joint/)

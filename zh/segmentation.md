@@ -51,3 +51,8 @@ connectio-segmentation-stage webknossos-downsample \
 ```
 
 该阶段调用 WEBKNOSSOS 的降采样工具，最粗倍率可与原图匹配。若界面显示 “Not imported yet”，先到 datastore 挂载环境检查运行账号是否能进入数据目录、读取 `datasource-properties.json`、元数据和数据块，再触发磁盘扫描并查看导入日志。
+
+## 技术资料
+
+- [ConnectIO segmentation](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-segmentation/)
+- [Spider model assets](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-segmentation-models-spider/)
