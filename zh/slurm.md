@@ -9,7 +9,7 @@ permalink: /zh/slurm/
 
 在工作站执行 `export CONNECTIO_EXECUTION_BACKEND=local`，计算函数就会在当前解释器同步运行并返回结果。集群默认使用 Slurm。从登录节点调用会提交 `sbatch` 作业，已在分配的计算资源中则直接运行。提交失败会显示调度器错误。
 
-单次可在命令行指定 `--backend local` 或 `--backend slurm`，Python 对应 `backend="local"` 或 `backend="slurm"`。旧接口 `--no-slurm` 和 `slurm=False` 也选本机执行。浏览器工作台通过 Slurm 提交计算。
+单次可在命令行指定 `--backend local` 或 `--backend slurm`，Python 对应 `backend="local"` 或 `backend="slurm"`。旧接口 `--no-slurm` 和 `slurm=False` 也选本机执行。可在[作业监控页]({{ "/zh/gui/" | relative_url }})查看已提交作业。
 
 ## 申请资源
 

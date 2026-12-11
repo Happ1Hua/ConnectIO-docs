@@ -7,7 +7,7 @@ permalink: /zh/modules/
 
 # 从 TIFF 切片准备原图
 
-将采集到的切片留在 `source_tiffs/`，每道处理单独选一个输出目录。下面的命令默认提交 Slurm，等当前作业完成并检查结果后再执行下一条。在工作站上先设置 `CONNECTIO_EXECUTION_BACKEND=local`。也可以在[图形工作台]({{ "/zh/gui/" | relative_url }})中执行相同操作。
+将采集到的切片留在 `source_tiffs/`，每道处理单独选一个输出目录。下面的命令默认提交 Slurm，等当前作业完成并检查结果后再执行下一条。在工作站上先设置 `CONNECTIO_EXECUTION_BACKEND=local`。可在[作业监控页]({{ "/zh/gui/" | relative_url }})查看已提交作业。
 
 ## 先检查亮度跳变在哪一层
 

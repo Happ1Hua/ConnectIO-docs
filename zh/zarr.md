@@ -12,7 +12,7 @@ permalink: /zh/zarr/
 | 操作 | 新输出采用的格式 |
 | --- | --- |
 | Python 转换或裁剪函数 | 默认 Zarr2，可传 `zarr_format=3` |
-| 转换、裁剪教程或 GUI 模板 | 默认 Zarr3，可在教程加 `--zarr-format 2` 或在表单选 2 |
+| 转换、裁剪教程 | 默认 Zarr3，可在教程加 `--zarr-format 2`  |
 | 同一容器内的旋转、重采样 | 沿用容器格式 |
 | WEBKNOSSOS 图层导出 | Zarr3，同时生成 WEBKNOSSOS 所需的数据集描述 |
 

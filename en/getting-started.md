@@ -7,7 +7,7 @@ permalink: /en/getting-started/
 
 # Install and convert a stack
 
-This first conversion runs on a CPU and takes four small PNG files from the GUI package. For the browser version of the same exercise, see the [GUI workbench]({{ "/en/gui/" | relative_url }}).
+This first conversion runs on a CPU and takes four small PNG files from the GUI package. See [job monitoring]({{ "/en/gui/" | relative_url }}).
 
 ## Install from the source checkout
 

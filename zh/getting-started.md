@@ -7,7 +7,7 @@ permalink: /zh/getting-started/
 
 # 安装与首次转换
 
-下面用 GUI 软件包自带的四张 PNG 试做一次转换。只需 CPU。习惯浏览器操作的读者可用同一组切片完成[图形工作台试跑]({{ "/zh/gui/" | relative_url }})。
+下面用 GUI 软件包自带的四张 PNG 试做一次转换。只需 CPU。可在[作业监控页]({{ "/zh/gui/" | relative_url }})查看已提交作业。
 
 ## 安装
 

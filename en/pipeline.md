@@ -27,7 +27,7 @@ With an aligned raw Zarr, begin at `affinity`. With accepted affinities, begin a
 | `lut` | The graph from agglomeration; `edges_collection` must match its merge function | Threshold lookup tables; compare a few thresholds before selecting one. |
 | `segmentation` | Fragments and the selected LUT | Final labels; examine merges, splits, missing foreground, and seams. |
 
-The CLI `affinity` stage runs both networks in one GPU allocation by default. The fragment, graph, LUT and export stages use CPU workers. When using the GUI, choose **Neuron segmentation → predict** for GPU prediction. The separate advanced stage menu uses CPU.
+The CLI `affinity` stage runs both networks in one GPU allocation by default. The fragment, graph, LUT and export stages use CPU workers. See [job monitoring]({{ "/en/gui/" | relative_url }}).
 
 ## Submit one stage
 

@@ -12,7 +12,7 @@ ConnectIO detects local directory-backed Zarr2 and Zarr3 on read. It reads v2 wi
 | Operation | New output |
 | --- | --- |
 | Python conversion or crop | Zarr2 by default. Pass `zarr_format=3` for v3. |
-| Conversion/crop tutorial or GUI template | Zarr3 by default. Set `--zarr-format 2` in the tutorial or select 2 in the form. |
+| Conversion/crop tutorial | Zarr3 by default. Set `--zarr-format 2` in the tutorial. |
 | Rotation or resampling inside a store | Inherits the store format |
 | WEBKNOSSOS layer export | Zarr3 plus the dataset metadata required by WEBKNOSSOS |
 

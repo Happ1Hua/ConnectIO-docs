@@ -9,7 +9,7 @@ permalink: /en/slurm/
 
 On a workstation set `export CONNECTIO_EXECUTION_BACKEND=local`. A local function runs synchronously using the current interpreter and returns its result. On a cluster, the default backend submits an `sbatch` job when called outside an allocation. Inside an allocation the work runs there. A failed submission reports the error.
 
-Override the choice for one command with `--backend local` or `--backend slurm`, or in Python with `backend="local"` or `backend="slurm"`. Existing `--no-slurm` and `slurm=False` calls select local execution. The browser workbench submits through Slurm.
+Override the choice for one command with `--backend local` or `--backend slurm`, or in Python with `backend="local"` or `backend="slurm"`. Existing `--no-slurm` and `slurm=False` calls select local execution. See [job monitoring]({{ "/en/gui/" | relative_url }}).
 
 ## Request resources
 

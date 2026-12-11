@@ -19,3 +19,5 @@ Use the [Synful workflow](https://happ1hua.github.io/ConnectIO-docs/en/synful/) 
 ## Inspect a submitted job
 
 Use the [job monitor](https://happ1hua.github.io/ConnectIO-docs/en/gui/) with the submission workspace. Match the Slurm ID, state, resources and recorded parameters. For a training-loss question, read the training output. Distinguish missing parameters, an unavailable scheduler and a failed job when reporting results.
+
+For automated monitoring, retain the Slurm ID from the submission tool. Send the startup token as a Bearer header to `GET /api/jobs/{job_id}` over the loopback connection. Poll at 15-second intervals. Read `GET /api/jobs` for discovery and the `scheduler_unavailable` flag. Report missing application parameters as unknown. The monitor exposes read operations only.

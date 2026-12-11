@@ -7,7 +7,7 @@ permalink: /en/modules/
 
 # Prepare a TIFF stack for segmentation
 
-Keep the acquired slices in `source_tiffs/` and choose a separate output directory for each operation below. The example uses Slurm. Wait for each job and inspect its output before issuing the next command. On a workstation set `CONNECTIO_EXECUTION_BACKEND=local` first. The same operations are available in the [GUI workbench]({{ "/en/gui/" | relative_url }}).
+Keep the acquired slices in `source_tiffs/` and choose a separate output directory for each operation below. The example uses Slurm. Wait for each job and inspect its output before issuing the next command. On a workstation set `CONNECTIO_EXECUTION_BACKEND=local` first. See [job monitoring]({{ "/en/gui/" | relative_url }}).
 
 ## Check the stack before adjusting brightness
 

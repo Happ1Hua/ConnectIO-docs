@@ -9,7 +9,7 @@ permalink: /en/changelog/
 
 ## GUI preview branch
 
-The GUI supports TIFF preprocessing, volume operations, conversion, three model workflows and Neuroglancer review. The language switch preserves form entries. Completion mail can use a sender configured in the GUI. These features are on `codex/connectio-gui-v1`. See the [GUI workbench]({{ "/en/gui/" | relative_url }}) for setup and the four-slice example.
+The GUI branch now provides a read-only job monitor and JSON API. [Monitor submitted jobs]({{ "/en/gui/" | relative_url }}).
 
 In the November 6 cluster acceptance run, a 1000 × 1000 × 500 crop matched all 500 million source voxels. The operation checks exercised 46 GUI operations, mostly on smaller inputs. The run tested data transfer and file formats. It did not measure whole-volume inference throughput or model accuracy.
 
