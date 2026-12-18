@@ -7,6 +7,8 @@ permalink: /en/
 
 # ConnectIO documentation
 
+> **Release plan**  We plan to open-source ConnectIO and release our pretrained weights after submitting the manuscript to a preprint server. Users with access can already use the LSD/ACRLSD and Synful checkpoints on Hugging Face. See [checkpoint access and copyright]({{ "/en/models/" | relative_url }}#copyright).
+
 ConnectIO turns electron microscopy stacks into volumes you can inspect in Neuroglancer or WEBKNOSSOS. From an aligned volume you can segment neurons, label individual mitochondria or detect synaptic partners. Each model has its own inputs and can be run independently.
 
 ## Getting started

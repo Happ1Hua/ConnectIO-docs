@@ -9,6 +9,15 @@ permalink: /en/models/
 
 For pretrained inference you need the raw array and the matching checkpoint. A ground-truth mask is only needed for supervised work. The `mito-joint` checkpoint ships in `connectio/mito_segmentation/models/joint/`. For LSD and Synful, use the corresponding local bundle or download the pinned files below.
 
+## Copyright and access
+{: #copyright}
+
+Copyright © 2026 ConnectIO contributors. Original ConnectIO software is licensed under the [MIT license](https://github.com/Happ1Hua/ConnectIO/blob/main/LICENSE). Third-party components retain their own copyright notices and terms. See [third-party notices](https://github.com/Happ1Hua/ConnectIO/blob/main/THIRD_PARTY_NOTICES.md) for the [LSD](https://github.com/funkelab/lsd), [Synful](https://github.com/funkelab/synful), PyTorch Connectomics, mAP_3Dvolume and COCO attributions.
+
+Users with access may download and use [ConnectIO-LSD](https://huggingface.co/happyhua1/ConnectIO-LSD) (LSD and ACRLSD) and [ConnectIO-Synful](https://huggingface.co/happyhua1/ConnectIO-Synful) under the applicable permissions and model terms. Sign in with an authorized account and use the pinned revisions and checksums below. If a repository is unavailable to your account, contact the repository owner for access.
+
+The respective rights holders retain copyright in the checkpoints, images and annotations. The software license grants no additional rights to those materials. Obtain permission before mirroring, redistributing or sublicensing a model unless its terms already allow it. The ConnectIO package includes only the lab-trained mitochondrial checkpoint. See the [weight distribution policy](https://github.com/Happ1Hua/ConnectIO/blob/main/MODEL_WEIGHTS.md).
+
 | `--bundle` | Local files | Iteration/step |
 | --- | --- | --- |
 | `spider` | `spider/lsd_450000.pt` + `spider/acrlsd_230000.pt` | 450,000 / 230,000 |

@@ -7,6 +7,8 @@ permalink: /zh/getting-started/
 
 # 安装与首次转换
 
+**可选的 WEBKNOSSOS 工具**　WKW 转换使用 [MIT 许可的 wkw 库](https://github.com/scalableminds/webknossos-wrap/blob/master/LICENSE)。如需对 Zarr3 图层降采样，请用 `pipx install 'webknossos==2.0.7'` 和 `pipx inject webknossos 'click<8.2'` 单独安装 [AGPL-3.0 命令行工具](https://github.com/scalableminds/webknossos-libs/blob/v2.0.7/webknossos/LICENSE)。将 `CONNECTIO_WEBKNOSSOS_CLI` 设为其可执行文件绝对路径，或把该工具加入计算节点的 PATH。
+
 下面用 GUI 软件包自带的四张 PNG 试做一次转换。只需 CPU。可在[作业监控页]({{ "/zh/gui/" | relative_url }})查看已提交作业。
 
 ## 安装

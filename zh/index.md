@@ -7,6 +7,8 @@ permalink: /zh/
 
 # ConnectIO 文档
 
+> **开源计划**　ConnectIO 计划在向预印本平台提交论文后开源项目代码并公开预训练权重。已获访问权限的用户现在即可使用 Hugging Face 上的 LSD/ACRLSD 和 Synful 权重。请参阅[权重获取与版权说明]({{ "/zh/models/" | relative_url }}#copyright)。
+
 用 ConnectIO 可以把电镜切片整理成体数据，在 Neuroglancer 或 WEBKNOSSOS 中查看。对齐后的原图可以交给三个独立模块，分别生成神经元实例标签、线粒体实例标签或突触前后端配对。
 
 ## 第一次使用

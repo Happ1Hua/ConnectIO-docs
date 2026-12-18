@@ -9,6 +9,15 @@ permalink: /zh/models/
 
 使用已有模型推理，需要原图数组和与模型配套的权重。监督训练才需要真值标注。`mito-joint` 的权重随软件放在 `connectio/mito_segmentation/models/joint/`。LSD 和 Synful 可用已有的本地权重，或按下表选择对应版本。
 
+## 版权与访问权限
+{: #copyright}
+
+版权所有 © 2026 ConnectIO 贡献者。ConnectIO 自有代码采用 [MIT 许可证](https://github.com/Happ1Hua/ConnectIO/blob/main/LICENSE)。第三方组件保留各自的版权声明和许可条款。[第三方声明](https://github.com/Happ1Hua/ConnectIO/blob/main/THIRD_PARTY_NOTICES.md)列出了 [LSD](https://github.com/funkelab/lsd)、[Synful](https://github.com/funkelab/synful)、PyTorch Connectomics、mAP_3Dvolume 和 COCO 等来源。
+
+已获访问权限的用户可根据相应授权和模型条款，下载并使用 Hugging Face 上的 [ConnectIO-LSD](https://huggingface.co/happyhua1/ConnectIO-LSD)（含 LSD 和 ACRLSD）与 [ConnectIO-Synful](https://huggingface.co/happyhua1/ConnectIO-Synful) 权重。请用获授权的账号登录，按下文固定版本下载并核对文件哈希。若账号无法访问，请联系模型仓库所有者申请权限。
+
+模型权重、图像和标注的版权归各自权利人所有。代码的 MIT 许可不额外授予这些材料的使用或分发权。除非模型条款已经允许，镜像、再分发或转授权前应另行取得许可。ConnectIO 软件包仅包含本实验室自行训练的线粒体权重，详见[模型分发说明](https://github.com/Happ1Hua/ConnectIO/blob/main/MODEL_WEIGHTS.md)。
+
 | `--bundle` | 本地目录及配套权重 | 计数 |
 | --- | --- | --- |
 | `spider` | `spider/lsd_450000.pt` + `spider/acrlsd_230000.pt` | 450,000 / 230,000 |

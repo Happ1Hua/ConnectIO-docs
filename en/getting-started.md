@@ -7,6 +7,8 @@ permalink: /en/getting-started/
 
 # Install and convert a stack
 
+**Optional WEBKNOSSOS tools.** WKW conversion uses the [MIT-licensed wkw binding](https://github.com/scalableminds/webknossos-wrap/blob/master/LICENSE). For Zarr3 downsampling, install the separate [AGPL-3.0 CLI](https://github.com/scalableminds/webknossos-libs/blob/v2.0.7/webknossos/LICENSE) with `pipx install 'webknossos==2.0.7'` and `pipx inject webknossos 'click<8.2'`. Set `CONNECTIO_WEBKNOSSOS_CLI` to its absolute path or make it available on the worker PATH.
+
 This first conversion runs on a CPU and takes four small PNG files from the GUI package. See [job monitoring]({{ "/en/gui/" | relative_url }}).
 
 ## Install from the source checkout
