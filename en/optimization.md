@@ -64,3 +64,14 @@ To measure a change, compare processed blocks and elapsed time on the same ROI. 
 ## Recover a partial prediction
 
 Synful records the raw dataset revision, checkpoint, config, geometry and the completed probability/vector chunks. Directory-backed Zarr revisions use file metadata. HDF5 also uses the file size and timestamps. Copying or editing the input can change its identity. Repeat the command against the original input to resume. If a completed chunk is missing or incompatible, keep the old result for inspection and start in a fresh output directory. See [migration notes]({{ "/en/audit/" | relative_url }}) for older completion records.
+
+## Measure a bounded run
+
+From the code repository, run the scripts inside a compute allocation with `PYTHONPATH=.`. The [crop benchmark](https://github.com/Happ1Hua/ConnectIO/blob/main/tools/benchmark_crop.py) checks every output voxel. The [Synful benchmark](https://github.com/Happ1Hua/ConnectIO/blob/main/tools/benchmark_synful.py) compares continuous predictions with a controlled stop and a fresh process. Review the fixed ROI and axis conventions before using your own data. Use fresh output directories.
+
+```bash
+PYTHONPATH=. python tools/benchmark_crop.py INPUT_XYZ.zarr NEW_CROP_DIR
+PYTHONPATH=. python tools/benchmark_synful.py INPUT_ZYX.zarr PAIRED.pt NEW_RUN_DIR --device cuda
+```
+
+The reports distinguish wall time from pipeline time. Throughput counts unique output voxels. Peak RSS covers the process, and PyTorch reports peak allocated and reserved GPU memory. A successful restart preserves committed chunks and matches both prediction arrays on the same device.

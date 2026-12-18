@@ -13,9 +13,11 @@ permalink: /zh/gui/
 connectio-gui --workspace /path/to/project
 ```
 
+默认从当前时刻回溯两个自然月。遇到短月时，起始日期取该月最后一天。启动时可用 `--history-days 90` 改查最近 90 天。列表接口的 `history_days` 默认为 null，自定义时为指定的正整数。工作区保留的提交记录不受时间窗口影响。集群的记账保留期与作业运行时限仍由调度系统决定。
+
 在自己的电脑上运行 `ssh -N -L 8765:127.0.0.1:8765 USER@GUI_HOST`，打开服务打印的完整链接，保留其中的 token。按作业号、名称或状态筛选，点选作业即可查看状态、申请的资源和已记录的运行参数。页面每 15 秒刷新一次，右上角可切换中英文。
 
-监控页从 Slurm 查询本账号近七天的作业，还会读取工作区内保留的 `.connectio_slurm` 提交记录与 GUI 运行记录。自定义作业目录用 `--job-dir /path/to/jobs` 指定，自定义 GUI 记录目录用 `--state-dir` 指定。旧版 CLI 与直接通过 sbatch 提交的作业可能只有调度参数。查看 LSD 或 Synful 的训练损失和 checkpoint，请打开对应训练输出目录。
+监控页从 Slurm 查询本账号近两个月的作业，还会读取工作区内保留的 `.connectio_slurm` 提交记录与 GUI 运行记录。自定义作业目录用 `--job-dir /path/to/jobs` 指定，自定义 GUI 记录目录用 `--state-dir` 指定。旧版 CLI 与直接通过 sbatch 提交的作业可能只有调度参数。查看 LSD 或 Synful 的训练损失和 checkpoint，请打开对应训练输出目录。
 
 ## 从 Python 提交四张切片的测试作业
 

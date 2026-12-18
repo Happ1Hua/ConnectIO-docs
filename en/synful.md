@@ -5,9 +5,57 @@ lang: en
 permalink: /en/synful/
 ---
 
-# Detect synaptic partners with Synful
+# Detect synaptic partners
 
 Starting from raw EM and paired indicator/vector weights, Synful predicts a postsynaptic site and a displacement to its presynaptic partner. The result you review is a pair of points. A neuron segmentation is optional and can filter the candidates after detection.
+
+## Switch detectors in an MCP preview
+
+The operation ID stays `synful` for compatibility. Omit `detector` for Synful E1Sp5D3. Call `operations(operation="synful")` to see approved IDs, voxel sizes and label requirements. An installation with no registry offers only Synful. The `demo` presets and the blockwise `connectio-synful` CLI continue to use Synful.
+
+For example, [MICrONS](https://doi.org/10.1038/s41586-025-08790-w) used separate networks for cleft detection and partner assignment in mouse visual cortex. A compatible adapter must complete both steps and return directed endpoints. A cleft mask alone cannot identify the partners. The example ID below represents a hypothetical local adapter. ConnectIO does not distribute MICrONS weights or certify its accuracy on mouse data. Validate on annotated regions from the target acquisition.
+
+### Server setup
+
+A server operator reviews the model and its license, packages it as a self-contained TorchScript module, and stores `mouse-pairs.pt` alongside `registry.json` in a trusted directory separate from the workspace. Treat TorchScript archives as executable code. A digest pins the reviewed bytes. It cannot establish their safety. Keep the directory read-only to clients and available on compute nodes.
+
+```json
+{
+  "mouse-pairs": {
+    "sha256": "REPLACE_WITH_SHA256",
+    "resolution_zyx_nm": [40, 4, 4],
+    "requires_labels": true
+  }
+}
+```
+
+Replace the digest with the lowercase 64-character value from `sha256sum mouse-pairs.pt` and use the actual model spacing. IDs start with a lowercase letter and contain up to 63 lowercase letters, digits, underscores or hyphens. The ID `synful` is reserved. Restart the server to refresh the registry.
+
+```bash
+connectio-mcp --workspace /data/preview --synapse-registry /trusted/detectors/registry.json --checkpoints /trusted/checkpoints
+```
+
+### Preview and outputs
+
+Use a Python environment with the Synful dependencies. Submit the following arguments to `process` after confirming that the example ID is registered. Change `execute` to `true` after checking the plan. Each run needs a new top-level output. The client cannot supply a model path, import string or command.
+
+```json
+{
+  "operation": "synful",
+  "parameters": {
+    "source": "raw.zarr",
+    "output": "mouse-review",
+    "detector": "mouse-pairs",
+    "segmentation": "labels.zarr"
+  },
+  "execute": false
+}
+```
+
+- The raw input is a 3D `uint8` Zarr array at `volumes/raw`, limited to 2,097,152 voxels. Declare XYZ or ZYX axes, nm units and positive voxel sizes. The offset defaults to zero. A detector with `requires_labels=true` also takes a Zarr path in `segmentation` containing `volumes/segmentation` on the same grid. Otherwise omit this parameter.
+- The module receives `forward(raw)` or `forward(raw, labels)` as unbatched ZYX tensors. Raw values remain uint8. Label IDs must fit nonnegative int64. The adapter handles normalization, candidate extraction and pairing.
+- Return one floating tensor of shape `[N,7]` with rows `[pre_z, pre_y, pre_x, post_z, post_y, post_x, probability]`. Use distinct, in-bounds integer voxel indices relative to the ROI and probabilities in [0,1]. Zero to 100,000 pairs are allowed. Multiple rows may share a presynaptic site.
+- Preflight verifies geometry, SHA-256 and the forward signature. Execution rechecks the archive and validates predictions before publication. The CSV and NPZ use world coordinates in nm. The NML uses XYZ voxel indices relative to the ROI origin for viewing the crop. Check `export_report.json` for the digest, calibration and coordinate origin. The preview writes `03.synapses.csv`, `06.synapses.nml` and `synapses/synapses.npz`. Use the NPZ `positions` array with `partner_metrics` and ground truth in the same ZYX nm frame. Synful-specific dense fields, extraction thresholds and restart ledgers apply only to the original pipeline.
 
 ## Predict a region you can review
 

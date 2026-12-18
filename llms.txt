@@ -47,3 +47,7 @@
 - [本机与 Slurm 执行](https://happ1hua.github.io/ConnectIO-docs/zh/slurm/)
 - [突触检测](https://happ1hua.github.io/ConnectIO-docs/zh/synful/)
 - [Zarr 格式与坐标](https://happ1hua.github.io/ConnectIO-docs/zh/zarr/)
+
+## Detector selection and job history
+
+For an MCP synapse preview, inspect `operations(operation="synful")` and use only registered detector IDs. Confirm voxel spacing and label requirements before execution. Never substitute Synful when a requested model is unavailable. See the [detector contract](https://happ1hua.github.io/ConnectIO-docs/en/synful/). The [job monitor](https://happ1hua.github.io/ConnectIO-docs/en/gui/) queries two calendar months by default. Use `--history-days` for a custom interval.

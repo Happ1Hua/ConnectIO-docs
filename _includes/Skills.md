@@ -27,3 +27,7 @@ Use the [job monitor](https://happ1hua.github.io/ConnectIO-docs/en/gui/) with th
 For a Slurm smoke test, run the [four-slice submission example](https://happ1hua.github.io/ConnectIO-docs/en/gui/#submit-a-four-slice-test-from-python) with the monitor and submission pointed at the same shared workspace. Capture `job.job_id` and the output path. Compare the API response with the matching GUI row, then read back `volumes/raw` and check its shape, dtype and voxel spacing.
 
 For automated monitoring, retain the Slurm ID from the submission tool. Send the startup token as a Bearer header to `GET /api/jobs/{job_id}` over the loopback connection. Poll at 15-second intervals. Read `GET /api/jobs` for discovery and the `scheduler_unavailable` flag. Report missing application parameters as unknown. The monitor exposes read operations only.
+
+## Detector selection and job history
+
+For an MCP synapse preview, inspect `operations(operation="synful")` and use only registered detector IDs. Confirm voxel spacing and label requirements before execution. Never substitute Synful when a requested model is unavailable. See the [detector contract](https://happ1hua.github.io/ConnectIO-docs/en/synful/). The [job monitor](https://happ1hua.github.io/ConnectIO-docs/en/gui/) queries two calendar months by default. Use `--history-days` for a custom interval.

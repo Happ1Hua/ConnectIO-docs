@@ -64,3 +64,14 @@ connectio-lsd-evaluate GT.zarr labels RESULT.zarr segmentation \
 ## 恢复部分预测
 
 Synful 会记录原图修订、权重、配置、几何和已完成的概率块及向量块。目录型 Zarr 的输入修订依据文件元数据，HDF5 还会用文件大小和时间戳。复制或编辑数据都可能导致标识变化。接续原结果时沿用原输入和同一组参数。若已完成的块缺失或不兼容，保留旧结果供核查，另选新目录运行。旧完成记录的处理见[升级与恢复]({{ "/zh/audit/" | relative_url }})。
+
+## 限量测试吞吐和恢复
+
+在计算节点的代码仓库根目录运行[裁剪脚本](https://github.com/Happ1Hua/ConnectIO/blob/main/tools/benchmark_crop.py)或 [Synful 脚本](https://github.com/Happ1Hua/ConnectIO/blob/main/tools/benchmark_synful.py)。前者逐体素核验输出，后者比较连续预测与受控停止后新进程恢复的结果。先按数据检查固定的区域和轴序，并使用新输出目录。
+
+```bash
+PYTHONPATH=. python tools/benchmark_crop.py INPUT_XYZ.zarr NEW_CROP_DIR
+PYTHONPATH=. python tools/benchmark_synful.py INPUT_ZYX.zarr PAIRED.pt NEW_RUN_DIR --device cuda
+```
+
+报告区分函数总耗时和流水线耗时。吞吐按不重复的输出体素计算，内存取进程峰值 RSS，显存分别报告 PyTorch 分配与预留峰值。恢复验证检查已提交的块未被改写，并逐一比对同一设备上两种预测场的摘要。

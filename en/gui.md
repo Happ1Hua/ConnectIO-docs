@@ -13,9 +13,11 @@ On the login host, start the monitor in the directory from which you submitted t
 connectio-gui --workspace /path/to/project
 ```
 
+By default, the Slurm query starts two calendar months before the current time. For shorter months the start day is clamped to the last valid date. Use `--history-days 90` to set a rolling 90-day window. The overview API reports `history_days` as null for the default or the configured positive integer. Retained local submissions remain visible regardless of age. Accounting retention and job time limits depend on the cluster.
+
 On your computer, run `ssh -N -L 8765:127.0.0.1:8765 USER@GUI_HOST` and open the full URL printed by ConnectIO, including its token. Select a job to see its ID, state, requested resources and recorded parameters. Search by job ID, name or state. The view refreshes every 15 seconds.
 
-The monitor queries your Slurm account for the past seven days and reads retained submissions from `.connectio_slurm` and the GUI registry. Pass `--job-dir /path/to/jobs` for a custom submission root or `--state-dir` for a different GUI registry. Older CLI jobs and jobs submitted directly with sbatch may have only scheduler parameters. For LSD and Synful training losses or checkpoints, open the training output directory.
+The monitor queries your Slurm account for the past two calendar months and reads retained submissions from `.connectio_slurm` and the GUI registry. Pass `--job-dir /path/to/jobs` for a custom submission root or `--state-dir` for a different GUI registry. Older CLI jobs and jobs submitted directly with sbatch may have only scheduler parameters. For LSD and Synful training losses or checkpoints, open the training output directory.
 
 ## Submit a four-slice test from Python
 

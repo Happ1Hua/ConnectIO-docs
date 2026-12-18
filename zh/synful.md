@@ -5,9 +5,57 @@ lang: zh
 permalink: /zh/synful/
 ---
 
-# 用 Synful 检测突触前后端配对
+# 检测突触前后端配对
 
 Synful 根据电镜原图预测突触后位点和指向突触前端的位移。最终要复核的是一对位置。需要按神经元 ID 过滤候选时，再提供已有的神经元分割。
+
+## 在 MCP 预览中替换突触检测器
+
+沿用操作名 `synful`，省略 `detector` 时运行原有的 Synful E1Sp5D3。先调用 `operations(operation="synful")` 查看管理员登记的模型、体素尺寸及标签要求。没有登记替代模型时只能选择 Synful。`demo` 预设和大体积分块命令 `connectio-synful` 继续使用原模型。
+
+以[小鼠视觉皮层 MICrONS 研究](https://doi.org/10.1038/s41586-025-08790-w)为例，其方法分别检测突触间隙和指派前后伙伴。接入时需要将这两个步骤封装为能输出有向配对的模型。单独的间隙掩膜无法确定伙伴。以下 `mouse-pairs` 只是本地适配器的示例名，ConnectIO 未随包提供 MICrONS 权重，也未验证其在小鼠上的准确率。换用模型后应以目标数据的标注区域验证。
+
+### 管理员登记模型
+
+核对授权和模型来源，将经审查的完整 TorchScript 模型 `mouse-pairs.pt` 与 `registry.json` 放到工作区之外的独立可信目录。TorchScript 文件具有执行代码的能力，哈希只能保证加载的是已审查的文件。该目录应对客户端只读，使用 Slurm 时还需在计算节点上可读。
+
+```json
+{
+  "mouse-pairs": {
+    "sha256": "REPLACE_WITH_SHA256",
+    "resolution_zyx_nm": [40, 4, 4],
+    "requires_labels": true
+  }
+}
+```
+
+用 `sha256sum mouse-pairs.pt` 得到的 64 位小写十六进制摘要替换占位符，按实际模型填写 ZYX 采样间距。标识以小写字母开头，最多 63 个字符，可含小写字母、数字、下划线和连字符。`synful` 为保留名称。变更登记表后重启服务。
+
+```bash
+connectio-mcp --workspace /data/preview --synapse-registry /trusted/detectors/registry.json --checkpoints /trusted/checkpoints
+```
+
+### 预检、运行和复核
+
+使用已安装 Synful 依赖的环境。确认模型已登记后，将以下参数传给 `process`。核对预检结果，再把 `execute` 改成 `true`。每次执行都使用新的顶层输出目录。客户端不能传入权重路径、导入语句或命令。
+
+```json
+{
+  "operation": "synful",
+  "parameters": {
+    "source": "raw.zarr",
+    "output": "mouse-review",
+    "detector": "mouse-pairs",
+    "segmentation": "labels.zarr"
+  },
+  "execute": false
+}
+```
+
+- 输入是 `volumes/raw` 中的三维 uint8 数组，最多 2,097,152 个体素。须标明 XYZ 或 ZYX 轴序、纳米单位和正数体素尺寸，偏移默认为零。仅在 `requires_labels=true` 时用 `segmentation` 提供另一 Zarr 路径，其中 `volumes/segmentation` 必须与原图网格一致。
+- 模型接口为 `forward(raw)` 或 `forward(raw, labels)`，均接收无批次维的 ZYX 张量。原图保留 uint8 原值，标签为非负 int64。归一化、候选提取和前后伙伴指派由适配器完成。
+- 返回单个 `[N,7]` 浮点张量，每行为 `[pre_z, pre_y, pre_x, post_z, post_y, post_x, probability]`。两个端点须为区域内不同的局部整数体素索引，概率在 [0,1] 内。允许空结果、共享同一突触前位点的多条记录，最多 100,000 对。
+- 预检核对几何信息、SHA-256 和函数签名。正式运行再次核验模型，校验结果后写入新目录。`03.synapses.csv` 与 `synapses/synapses.npz` 存储全局纳米坐标，`06.synapses.nml` 使用以裁块原点为基准的 XYZ 体素坐标，适合叠加到裁块。`export_report.json` 记录摘要、标定和原点。可将 NPZ 的 `positions` 与同一 ZYX 纳米坐标系的真值传给 `partner_metrics`。原 Synful 流程的稠密场、阈值重提取及断点记录仅适用于原流程。
 
 ## 先预测一块能人工复核的区域
 
