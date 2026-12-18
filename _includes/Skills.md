@@ -2,6 +2,10 @@
 
 Use the [manual index](https://happ1hua.github.io/ConnectIO-docs/llms.txt) to choose the chapter for the requested task. The English and Chinese manuals describe the same workflows.
 
+## Run a demo in an empty workspace
+
+For a [ConnectIO demo](https://happ1hua.github.io/ConnectIO-docs/en/demo/), use the separate `demo` tool with `preset` set to `basic`, `evaluation`, `mitochondria`, `neurons`, `synapses` or `full`. Default to `basic`. Omit `execute` to check readiness, or pass `execute=true` once when asked to run. Report completion only after `completed` and include the returned report paths. Require a new top-level output folder. Use only configured local weights and identify the evaluation scores as synthetic checks.
+
 ## Install and select the backend
 
 1. Identify the installed checkout and available commands with `python -m pip show connectio` and the relevant command's `--help`.

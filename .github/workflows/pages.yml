@@ -22,7 +22,7 @@ jobs:
           destination: ./_site
       - name: Check agent instructions and documentation entry points
         run: |
-          for page in en/index.html zh/index.html en/gui/index.html zh/gui/index.html llms.txt Skills.md; do
+          for page in en/index.html zh/index.html en/demo/index.html zh/demo/index.html en/gui/index.html zh/gui/index.html llms.txt Skills.md; do
             test -s "_site/$page"
           done
           python3 .github/check_site.py

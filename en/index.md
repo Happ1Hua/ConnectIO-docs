@@ -11,6 +11,8 @@ permalink: /en/
 
 ConnectIO turns electron microscopy stacks into volumes you can inspect in Neuroglancer or WEBKNOSSOS. From an aligned volume you can segment neurons, label individual mitochondria or detect synaptic partners. Each model has its own inputs and can be run independently.
 
+[Run a one-click MCP demo]({{ "/en/demo/" | relative_url }}) from an empty workspace and inspect the report.
+
 ## Getting started
 
 On a workstation, [install ConnectIO and convert four example slices]({{ "/en/getting-started/" | relative_url }}). On a cluster, [open the job monitor]({{ "/en/gui/" | relative_url }}) to inspect a submitted job.

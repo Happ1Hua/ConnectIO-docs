@@ -11,6 +11,8 @@ permalink: /zh/
 
 用 ConnectIO 可以把电镜切片整理成体数据，在 Neuroglancer 或 WEBKNOSSOS 中查看。对齐后的原图可以交给三个独立模块，分别生成神经元实例标签、线粒体实例标签或突触前后端配对。
 
+在空工作区[运行 MCP 一键演示]({{ "/zh/demo/" | relative_url }})，查看处理结果和指标报告。
+
 ## 第一次使用
 
 在工作站上，可先[安装 ConnectIO 并转换四张示例切片]({{ "/zh/getting-started/" | relative_url }})。在集群上，[打开作业监控页]({{ "/zh/gui/" | relative_url }})查看已提交作业。
