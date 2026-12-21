@@ -5,9 +5,9 @@ lang: zh
 permalink: /zh/models/
 ---
 
-# 让权重与输入体积匹配
+# 模型权重管理与推理配置预检
 
-使用已有模型推理，需要原图数组和与模型配套的权重。监督训练才需要真值标注。`mito-joint` 的权重随软件放在 `connectio/mito_segmentation/models/joint/`。LSD 和 Synful 可用已有的本地权重，或按下表选择对应版本。
+直接调用现成模型对新样本做推理时，你只需要准备好**带物理标定的三维原图数组**和**与该模型配套的权重文件**（只有监督微调或从头训练才需要人工真值标注）。ConnectIO 的四类深度学习模型中，线粒体分割（`mito-joint`）权重已随源码内置在 `connectio/mito_segmentation/models/joint/`；而 LSD / ACRLSD 神经元分割、Synful 突触检测与大小囊泡分割权重均以外部目录方式管理，可通过 `connectio-models configure` 一键生成匹配的配置。
 
 ## 版权与访问权限
 {: #copyright}
@@ -18,16 +18,20 @@ permalink: /zh/models/
 
 模型权重、图像和标注的版权归各自权利人所有。代码的 MIT 许可不额外授予这些材料的使用或分发权。除非模型条款已经允许，镜像、再分发或转授权前应另行取得许可。ConnectIO 软件包仅包含本实验室自行训练的线粒体权重，详见[模型分发说明](https://github.com/Happ1Hua/ConnectIO/blob/main/MODEL_WEIGHTS.md)。
 
-| `--bundle` | 本地目录及配套权重 | 计数 |
-| --- | --- | --- |
-| `spider` | `spider/lsd_450000.pt` + `spider/acrlsd_230000.pt` | 450,000 / 230,000 |
-| `digspider` | `digspider/lsd_20000.pt` + `digspider/acrlsd_5000.pt` | 20,000 / 5,000 |
-| `multidataset` | `multidataset/lsd_400000.pt` + `multidataset/acrlsd_200000.pt` | 400,000 / 200,000 |
-| `synful-e1sp5d3` | `e1sp5d3/paired_600000.pt` | 600,000 |
+## 1. 预设模型包（Bundle）一览
 
-## 获取 LSD 或 Synful 权重
+| `--bundle` 名称 | 本地相对路径与配套权重文件 | 训练迭代步数 | 适用任务与输入约定 |
+| --- | --- | --- | --- |
+| `spider` | `spider/lsd_450000.pt` + `spider/acrlsd_230000.pt` | 450,000 / 230,000 | 8×8×8 nm `XYZ` FIB-SEM 神经元亲和力预测 |
+| `digspider` | `digspider/lsd_20000.pt` + `digspider/acrlsd_5000.pt` | 20,000 / 5,000 | 在 Spider 基线上针对 digspider 样本微调的神经元权重 |
+| `multidataset` | `multidataset/lsd_400000.pt` + `multidataset/acrlsd_200000.pt` | 400,000 / 200,000 | 多数据集联合训练的通用神经元 LSD / ACRLSD 权重 |
+| `synful-e1sp5d3` | `e1sp5d3/paired_600000.pt` | 600,000 | `ZYX` 纳米标定原图的突触后位点与配对向量联合预测 |
+| `mito-joint` | 包内自带 `joint/spider_fibsem_mito_v1.pt` | 2,000（联合微调选优） | 横向 8 nm `uint8` 原图的线粒体实例分割 |
+| `vesicle` | 外部 `vesicle/{large,hard,hard_core,direct2,step40}.pt` + `ranker.joblib` | 1,500（大泡）/ 6,000 与 40（小泡） | `8×8×8 nm` 等体素 `uint8` 大小囊泡三维实例分割 |
 
-下载需要相应模型仓库的访问权限。选所需模型执行下载和校验命令。已经有本地文件时，可直接生成配置。
+## 2. 下载并校验外部 LSD 与 Synful 权重
+
+若本地尚未缓存权重，且你的账号具备对应 Hugging Face 仓库的访问权限，可按固定修订号（revision）下载并通过 `SHA256SUMS` 校验文件完整性（若集群计算节点无外网，请在登录节点下载到共享存储后直接使用本地路径）：
 
 ```bash
 export HF_ENDPOINT=https://huggingface.co
@@ -38,11 +42,15 @@ hf download happyhua1/ConnectIO-Synful --revision 14f3f7eff804d1d63c53e988e5f08e
 (cd checkpoints/synful && sha256sum -c SHA256SUMS)
 ```
 
-清单里的 `upload_sha256` 对应下载文件，原始转换来源的哈希可能不同。导出的权重可做推理，也可用 `--init-checkpoint` 初始化新训练。用 `--resume` 接续原训练时，需要包含优化器和采样进度的训练保存点。
+*关于哈希与续训的说明*：随权重分发的清单中 `upload_sha256` 对应当前导出后的 `.pt` 文件（可能与早期原始训练归档的哈希不同）。这类分发权重只保留推理所需的网络参数与结构描述，因此既可直接用于推理，也可用 `--init-checkpoint` 作为新训练的初始权重；若要用 `--resume` 精确接续某次中断的训练，则必须使用你本地训练目录中包含了优化器动量与采样进度的保存点。
 
-## 生成并检查推理配置
+## 3. 自动生成推理配置并做只读预检（Inspect）
 
-在已分配的 CPU 节点上运行下面的示例，或在工作站先设 `export CONNECTIO_EXECUTION_BACKEND=local`。沿用默认 Slurm 后端时，先等上一份作业完成，再运行依赖它的命令。结果和配置都选新目录。Spider 示例要求 XYZ 原图、8 nm 体素和物理原点。
+为避免手写 JSON 时填错模型结构参数或相对路径，建议用 `connectio-models configure` 自动生成写入绝对路径的配置文件，并在正式申请 GPU 前运行 `inspect` 做快速预检（在单机或已分配的交互式 CPU 节点上请先执行 `export CONNECTIO_EXECUTION_BACKEND=local`；若使用默认 Slurm 后端，请等前一条命令完成后再跑下一条）：
+
+### 生成并预检 Spider 神经元亲和力配置
+
+Spider 预设要求输入原图为 `XYZ` 轴序、`8 × 8 × 8 nm` 体素间距并带有有效物理原点：
 
 ```bash
 connectio-models configure --bundle spider \
@@ -52,9 +60,11 @@ connectio-models inspect runs/spider/lsd.json
 connectio-models inspect runs/spider/acrlsd.json --allow-pending-lsd
 ```
 
-在 `runs/spider/` 会生成两份模型配置和 `affinity.json`。LSD 尚未运行时，`--allow-pending-lsd` 可检查计划中的上下游关系。描述子生成后，去掉该选项再查一次 ACRLSD 的实际输入。后续步骤见[亲和图预测与片段合并]({{ "/zh/lsd-guide/" | relative_url }})。
+执行后会在 `runs/spider/` 下生成底层的 `lsd.json`、`acrlsd.json` 以及串联两步的阶段配置 `affinity.json`。由于此时第一阶段的 10 通道 LSD 数组尚未生成，检查 `acrlsd.json` 时加上 `--allow-pending-lsd` 可以提前校验计划中的上下游路径与网格衔接关系；待 LSD 实际跑完后，去掉该参数再复查一次即可确认真实落盘数组无误。后续推理与分块凝聚步骤见[从亲和图生成标签]({{ "/zh/lsd-guide/" | relative_url }})。
 
-Synful 配对权重使用 ZYX 原图，物理坐标以 nm 计：
+### 生成并预检 Synful 突触检测配置
+
+Synful 配对预设要求输入原图按 `ZYX` 存储且空间元数据以纳米（`nm`）为单位：
 
 ```bash
 connectio-models configure --bundle synful-e1sp5d3 \
@@ -63,6 +73,7 @@ connectio-models configure --bundle synful-e1sp5d3 \
 connectio-synful inspect --config runs/synful/synful.json --inference-only
 ```
 
-预检读取权重，核对网络结构和分块几何，并在原图开头最多取 32³ 个体素检查数值。记录报告中的权重 SHA-256。显存和预测效果需在有代表性的区域试跑。报告里的 `output_resume_checked=false` 表示本次预检未核对旧预测的恢复状态。
-
-含结构信息的权重可自动提供 LSD 的 `model_kwargs` 或 Synful 的 `model`。旧权重需显式给出匹配参数。Synful 配对权重要使用相应的向量缩放值 `d_scale`。继续运行见[突触预测与导出]({{ "/zh/synful/" | relative_url }})或[内置 Mito 模型]({{ "/zh/mito/" | relative_url }})。
+**`inspect` 预检到底检查了什么？**
+1. 加载权重文件并记录其 `checkpoint_sha256`（建议随实验日志一并保存以便溯源）；新版导出权重自带网络结构元数据，可自动填充 LSD 的 `model_kwargs` 或 Synful 的 `model`（以及配对向量缩放系数 `d_scale`），若使用缺少结构元数据的早期权重则需在 JSON 中显式补齐。
+2. 校验网络输入/输出图块是否符合下采样池化网格，并从原图起始位置最多读取一个 `32³` 体素的小块核实数据类型与数值有限性。
+3. 注意预检报告中的 `output_resume_checked=false` 表示本次只做静态输入检查、尚未核对旧输出目录的断点恢复清单；真实显存峰值与生物学检出效果仍需先在一块代表性小 ROI 上试跑确认。后续操作详见[突触检测]({{ "/zh/synful/" | relative_url }})、[囊泡分割]({{ "/zh/vesicle/" | relative_url }})与[线粒体分割]({{ "/zh/mito/" | relative_url }})。

@@ -5,15 +5,15 @@ lang: en
 permalink: /en/getting-started/
 ---
 
-# Install and convert a stack
+# Install and Convert Your First Stack
 
 **Optional WEBKNOSSOS tools.** WKW conversion uses the [MIT-licensed wkw binding](https://github.com/scalableminds/webknossos-wrap/blob/master/LICENSE). For Zarr3 downsampling, install the separate [AGPL-3.0 CLI](https://github.com/scalableminds/webknossos-libs/blob/v2.0.7/webknossos/LICENSE) with `pipx install 'webknossos==2.0.7'` and `pipx inject webknossos 'click<8.2'`. Set `CONNECTIO_WEBKNOSSOS_CLI` to its absolute path or make it available on the worker PATH.
 
-This first conversion runs on a CPU and takes four small PNG files from the GUI package. See [job monitoring]({{ "/en/gui/" | relative_url }}).
+Before processing large experimental datasets, run a quick CPU-only smoke test using the four small PNG slices bundled with the GUI package. This confirms that ConnectIO and its Zarr storage dependencies work cleanly and shows how spatial metadata is stored on disk. When you move to a Slurm cluster, use the [Job monitor]({{ "/en/gui/" | relative_url }}) to track submitted tasks.
 
-## Install from the source checkout
+## 1. Install the Core Package
 
-Use a Python environment on Linux. The GUI and its sample images are included on the [ConnectIO repository](https://github.com/Happ1Hua/ConnectIO). For a fresh checkout, run the commands below. If you already have it, start at the install command.
+Clone the [ConnectIO repository](https://github.com/Happ1Hua/ConnectIO) into a Linux Python environment (Python 3.10+ recommended) and install it in editable mode. The base installation includes 2D TIFF preprocessing, slice alignment, format converters, sample slices, and the read-only job monitor (if you already have an up-to-date checkout, start at `pip install`):
 
 ```bash
 git clone https://github.com/Happ1Hua/ConnectIO.git
@@ -22,9 +22,11 @@ python -m pip install -e .
 connectio-gui --help
 ```
 
-On a cluster, the compute nodes need to be able to read the installation, the input and the output directory. Run the example below in a CPU allocation or on a workstation.
+On a Slurm cluster, ensure that compute nodes can access the repository checkout, the Python environment, the input data paths, and the target output directory.
 
-## Read back the result
+## 2. Convert Four Sample Slices and Verify Array Metadata
+
+Run the Python snippet below on a workstation or inside an interactive CPU allocation (`backend="local"` executes synchronously in the current process). It stacks the four bundled PNG files in filename order into a Zarr v3 container and reads back `volumes/raw` to verify dimensions and axis order:
 
 ```python
 from pathlib import Path
@@ -37,21 +39,26 @@ from connectio.conversion import png_stack_to_zarr
 slices = Path(connectio.gui.__file__).parent / "examples" / "png-stack"
 output = Path(mkdtemp()) / "example.zarr"
 png_stack_to_zarr(str(slices), str(output), zarr_format=3, backend="local")
+
 raw = zarr_io.open_group(str(output), mode="r")["volumes/raw"]
 print(output, raw.shape, raw.dtype, list(raw.attrs["axes"]))
 ```
 
-Expect `(32, 32, 4)`, `uint8` and `['x', 'y', 'z']`. Each increment in the last index moves to the next PNG. The example prints its temporary output path and creates a fresh one on each run. For your own stack, use a permanent output location and supply the measured `resolution` and `offset`.
+The script prints the fresh temporary directory path followed by `(32, 32, 4)`, `uint8`, and `['x', 'y', 'z']`—where advancing along the last axis (`z`) steps from one PNG slice to the next. When converting your own microscopy stack, replace `output` with a new permanent path and explicitly pass your measured nanometer `resolution` and physical `offset` (whole-output converters reject existing output paths by default to prevent accidental overwrites).
 
-## Add the dependencies for your experiment
+## 3. Install Optional Extras for Your Experiment
 
-| Work | Install in the environment that runs the job |
+Heavy deep-learning dependencies are isolated into optional extras so you can keep lightweight conversion environments separate from GPU model environments:
+
+| Experimental Task | Install in the Target Execution Environment |
 | --- | --- |
-| Conversion, TIFF processing and alignment | Base install above |
-| LSD / ACRLSD | `python -m pip install -e '.[segmentation]'` |
-| Mito | `python -m pip install -e '.[mito-pytorch]'` |
-| Synful | `python -m pip install -e '.[synful-pytorch]'` |
+| Format conversion, 2D TIFF QC/normalization/CLAHE, slice alignment | Base install above (`python -m pip install -e .`) |
+| LSD / ACRLSD neuron affinity prediction & training | `python -m pip install -e '.[segmentation]'` |
+| Mito mitochondrial instance segmentation | `python -m pip install -e '.[mito-pytorch]'` |
+| Large & small 3D vesicle instance segmentation | `python -m pip install -e '.[vesicle-pytorch]'` |
+| Synful synapse detection & partner pairing | `python -m pip install -e '.[synful-pytorch]'` |
+| Constrained stdio MCP assistant (`connectio-mcp`) | `python -m pip install -e '.[mcp]'` |
 
-Use a PyTorch build compatible with the compute node for GPU prediction. The fragment and graph stages also need the legacy Daisy/Funke packages listed in `requirements-segmentation.txt` and access to MongoDB. See [local and Slurm execution]({{ "/en/slurm/" | relative_url }}) for cluster environments and worker setup.
-
-For another local computation, pass `backend="local"` or set `CONNECTIO_EXECUTION_BACKEND=local` in the shell. With the default Slurm backend, a call made outside an allocation returns a job ID. Read its logs after it runs.
+**Important environment notes**:
+- **GPU & blockwise agglomeration dependencies**: Install a PyTorch build matching your compute nodes' CUDA driver for GPU inference and training. Blockwise neuron fragment extraction and graph agglomeration additionally require the Daisy/Funke packages in `requirements-segmentation.txt` plus MongoDB.
+- **Switching between workstation and Slurm execution**: Most conversion and processing APIs default to `backend="slurm"`, submitting an `sbatch` job and returning a job ID when called from a login node. To run directly on a workstation without passing `backend="local"` on every call, set `export CONNECTIO_EXECUTION_BACKEND=local` in your shell. See [Local and Slurm execution]({{ "/en/slurm/" | relative_url }}) for site partitions, environment variables, and worker setup.

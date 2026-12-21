@@ -5,33 +5,43 @@ lang: en
 permalink: /en/formats/
 ---
 
-# Convert a volume and check its coordinates
+# Convert, Crop, and Resample 3D Volumes
 
-`raw.zarr` is the directory on disk. `volumes/raw` is an array inside it. Before conversion, write down the source voxel size, origin and axis order. You will need those values again to put labels or synapses back on the raw image.
+In ConnectIO, `raw.zarr` is the **container directory** on disk and `volumes/raw` is an **array dataset** stored inside it. Before running any format conversion, record three spatial ground-truth values from your acquisition log: **voxel spacing `resolution` (nm)**, **physical origin `offset` (nm)**, and **spatial `axes` order**. Recording those attributes accurately at ingestion ensures that cropped subvolumes, neuron segmentations, mitochondrial instances, and detected synapses align automatically when overlaid back onto the full raw volume.
 
-| Format | Direction | Main entry points |
+## 1. Format Conversion Entry Points
+
+| Storage Format | Direction | Main Python Entry Points |
 |---|---|---|
-| TIFF | stack/3-D/hyperstack → Zarr; stack → 3-D TIFF | `tiff_stack_to_zarr`, `tiff_3d_to_zarr`, `hyperstack_tiff_to_zarr`, `tiff_stack_to_3d_tiff` |
-| PNG | slice stack → Zarr | `png_stack_to_zarr` |
-| ZEISS TXM | TXM → Zarr | `txm_to_zarr` |
+| TIFF | 2D slice stack / 3D TIFF / Hyperstack → Zarr; stack → 3D TIFF | `tiff_stack_to_zarr`, `tiff_3d_to_zarr`, `hyperstack_tiff_to_zarr`, `tiff_stack_to_3d_tiff` |
+| PNG | 2D slice stack → Zarr | `png_stack_to_zarr` |
+| ZEISS TXM | TXM tomogram → Zarr | `txm_to_zarr` |
 | HDF5 | HDF5 ↔ Zarr | `hdf5_to_zarr`, `zarr_raw_to_hdf5_xyz` |
-| WEBKNOSSOS | WKW/ZIP ↔ Zarr; Zarr2 → ready-to-open Zarr3 dataset; official CLI downsampling | `wkw_to_zarr`, `zarr_to_wkw`, `zarr2_to_zarr3`, `downsample_webknossos_layer` |
-| Neuroglancer | precomputed ↔ Zarr | `precomputed_to_zarr`, `zarr_to_precomputed` |
+| WEBKNOSSOS | WKW/ZIP ↔ Zarr; Zarr2 → ready-to-open WEBKNOSSOS Zarr3; multiscale pyramid | `wkw_to_zarr`, `zarr_to_wkw`, `zarr2_to_zarr3`, `downsample_webknossos_layer` |
+| Neuroglancer | Precomputed ↔ Zarr | `precomputed_to_zarr`, `zarr_to_precomputed` |
 
-## Convert aligned TIFFs
+**Default overwrite protection**: Whole-output converters (`png_stack_to_zarr`, `tiff_stack_to_zarr`, `tiff_3d_to_zarr`, `tiff_stack_to_3d_tiff`, `hyperstack_tiff_to_zarr`, `txm_to_zarr`, `hdf5_to_zarr`, and `zarr_raw_to_hdf5_xyz`) raise `FileExistsError` if the target path already exists, preventing accidental re-runs from destroying data. Pass `overwrite=True` only when intentionally replacing an output in Python (replacements stage to a sibling temporary path on the same filesystem before atomic publication, so leave disk space for both copies during replacement).
+
+## 2. Convert Aligned TIFF Slices to Zarr
+
+Once your 2D slices are [checked and aligned]({{ "/en/modules/" | relative_url }}), pack the folder into a calibrated Zarr volume (submits a Slurm CPU job by default; pass `backend="local"` on a workstation):
 
 ```python
 from connectio.conversion import tiff_stack_to_zarr
 
 job = tiff_stack_to_zarr(
     "aligned", "raw.zarr", dataset_name="volumes/raw",
-    resolution=(8, 8, 8), offset=(0, 0, 0), zarr_format=3,
+    resolution=(8, 8, 30), offset=(0, 0, 0), zarr_format=3,
 )
 ```
 
-Replace the 8 nm spacing and zero origin with your measurements. This call submits a CPU job under the default cluster backend. The TIFF-stack reader takes `.tif` files in filename order. Zero-pad the indices so slice 2 sorts before slice 10. A source plane stored as YX becomes `raw[x,y,z]`. Compare a slice and an identifiable landmark after conversion. For HDF5, inspect metadata on the actual array as well as the root.
+Key checks before and after conversion:
+- **Measured calibration & slice numbering**: Replace `(8, 8, 30)` with your true `XYZ` nanometer spacing. While direct Python converters support `.tif`/`.tiff` with natural numeric sorting, always zero-pad slice indices (e.g., `0001.tif`, `0002.tif`) and avoid mixing `.tif` and `.tiff` extensions in the same folder so CLI and MCP preflight checks verify ordering unambiguously.
+- **2D `YX` planes become 3D `XYZ` arrays**: Individual 2D images are stored row-major as `(Y, X)`, whereas `tiff_stack_to_zarr` and `png_stack_to_zarr` store 3D volumes in `XYZ` order (`raw[x, y, z]`). Read back a test plane and verify an identifiable anatomical landmark after conversion; when importing HDF5, check attributes on the target dataset itself rather than only on the file root.
 
-## Crop a region for a trial
+## 3. Crop a Subvolume (ROI) for Rapid Pilot Runs
+
+Before committing GPU hours to a multi-gigavoxel volume, crop a representative subvolume to test model checkpoints and postprocessing thresholds:
 
 ```python
 from connectio.processing import crop_zarr
@@ -43,19 +53,17 @@ crop_zarr(
 )
 ```
 
-With at least 1000 × 1000 × 500 voxels, the example takes exactly that many from the beginning of the XYZ volume. Upper bounds are exclusive. The optional crop `offset` is in voxel indices. Check the resulting shape and the **physical** origin in the output attributes, especially if your source is a subvolume.
+- **Voxel intervals vs. physical origin**: `crop_bbox_xyz` takes zero-based half-open `[start, stop)` **voxel intervals** along `X`, `Y`, and `Z` (extracting `1000 × 1000 × 500` voxels above), and any optional `offset` argument passed to `crop_zarr` is also expressed in voxel indices.
+- **Automatic physical offset propagation**: `crop_zarr` automatically updates the output array's `offset` attribute (in `nm`) by adding `start_voxel * resolution` to the source physical origin. Always verify both `shape` and `attrs["offset"]` on `roi.zarr/volumes/raw`—especially when cropping a sub-ROI out of an already cropped volume—so downstream predictions land at the exact specimen coordinates.
 
-## Rotate or change voxel size
+## 4. Blockwise Rotation, Resampling, Precomputed Import, and WEBKNOSSOS Delivery
 
-- `rotate_zarr` applies integer quarter-turns, permutes spacing and updates the lower corner to keep the physical centre fixed when origin metadata is present. A rotation may use memory for the whole array.
-- `resample_zarr` accepts either `target_resolution` or `scale_factors`. Use linear interpolation for intensity and `interpolation="nearest"` for integer labels. Choose a distinct `output_dataset_name` to keep the source array.
-- For a wide Precomputed source, `mode="large"` tiles XY and limits each spatial read to 128 MiB. `small` uses full-XY slabs and parallel read-ahead. Set `mode=None` to tune `max_batch_bytes`, `max_workers` or `xy_tile` yourself.
-
-`precomputed_to_zarr(..., overwrite=True)` stages the replacement array before publishing it. The existing dataset is preserved if validation, reading, or metadata publication fails. Allow enough disk space for both arrays during the import.
-
-To deliver a WEBKNOSSOS dataset, export each layer with `zarr2_to_zarr3`. Use `category="color"` for raw and `"segmentation"` for labels. Add layers sequentially so the root `datasource-properties.json` includes them all. Use `downsample_webknossos_layer` to add magnifications. Details on existing stores, axes and bounds are in [Zarr formats and coordinates]({{ "/en/zarr/" | relative_url }}).
+- **Streaming 90° rotations (`rotate_zarr`)**: Rotates a 3D array by integer quarter-turns around `X`, `Y`, and `Z`, permuting `resolution` to match and recalculating the lower-corner `offset` so the volume's physical center remains fixed when origin metadata is present. `rotate_zarr` streams blockwise over Dask chunks with bounded worker threads rather than loading the entire array into RAM; specify a distinct `output_dataset_name` inside the container to preserve the unrotated source dataset.
+- **Resampling (`resample_zarr` / `downsample_zarr` / `upsample_zarr`)**: Supply **either** `target_resolution` **or** `scale_factors` (never both). Use `"linear"` interpolation for grayscale EM intensity, and **always use `interpolation="nearest"` for integer segmentation labels** so adjacent instance IDs are never blended into spurious intermediate IDs.
+- **Bounded-memory Precomputed import (`precomputed_to_zarr`)**: For wide Neuroglancer Precomputed volumes, `mode="large"` (the default) tiles the `XY` plane and caps each spatial read batch at ~128 MiB; `mode="small"` reads full `XY` slabs with parallel read-ahead for compact datasets, while `mode=None` lets you tune `max_batch_bytes`, `max_workers`, and `xy_tile` manually. Passing `overwrite=True` stages the replacement array before atomic publication so existing data survives if reading or validation fails.
+- **Delivering multi-layer WEBKNOSSOS datasets (`zarr2_to_zarr3`)**: Export grayscale volumes with `category="color"` and instance segmentations with `category="segmentation"`. When adding multiple layers to the same WEBKNOSSOS dataset, **run each layer export sequentially** so the root `datasource-properties.json` registers every layer without concurrent write races, then call `downsample_webknossos_layer` to build coarser viewing magnifications. Continue to [Zarr formats and coordinates]({{ "/en/zarr/" | relative_url }}) for v2/v3 rules and cross-module axis conventions.
 
 ## Reference notes
 
-- [ConnectIO tutorials](https://happ1hua.github.io/ConnectIO-docs/reference/tutorials/)
-- [Neuroglancer Zarr 可视化](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-visualization/)
+- [ConnectIO tutorials reference](https://happ1hua.github.io/ConnectIO-docs/reference/tutorials/)
+- [Neuroglancer Zarr visualization reference](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-visualization/)

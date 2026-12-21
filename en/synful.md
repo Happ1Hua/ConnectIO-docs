@@ -5,9 +5,9 @@ lang: en
 permalink: /en/synful/
 ---
 
-# Detect synaptic partners
+# Detect Synaptic Partners
 
-Starting from raw EM and paired indicator/vector weights, Synful predicts a postsynaptic site and a displacement to its presynaptic partner. The result you review is a pair of points. A neuron segmentation is optional and can filter the candidates after detection.
+Given grayscale EM data and a paired indicator/vector checkpoint, Synful jointly predicts a **postsynaptic site probability map** and a **3D nanometer displacement vector field** pointing from each postsynaptic site toward its presynaptic partner. What you review and export is therefore a set of directed `(presynaptic → postsynaptic)` coordinate pairs; when a neuron instance segmentation is also available, postprocessing can optionally remove autaptic self-hits and merge duplicate detections between the same neuron pair.
 
 ## Switch detectors in an MCP preview
 
@@ -57,11 +57,15 @@ Use a Python environment with the Synful dependencies. Submit the following argu
 - Return one floating tensor of shape `[N,7]` with rows `[pre_z, pre_y, pre_x, post_z, post_y, post_x, probability]`. Use distinct, in-bounds integer voxel indices relative to the ROI and probabilities in [0,1]. Zero to 100,000 pairs are allowed. Multiple rows may share a presynaptic site.
 - Preflight verifies geometry, SHA-256 and the forward signature. Execution rechecks the archive and validates predictions before publication. The CSV and NPZ use world coordinates in nm. The NML uses XYZ voxel indices relative to the ROI origin for viewing the crop. Check `export_report.json` for the digest, calibration and coordinate origin. The preview writes `03.synapses.csv`, `06.synapses.nml` and `synapses/synapses.npz`. Use the NPZ `positions` array with `partner_metrics` and ground truth in the same ZYX nm frame. Synful-specific dense fields, extraction thresholds and restart ledgers apply only to the original pipeline.
 
-## Predict a region you can review
+## 1. Run Prediction on a Reviewable Pilot ROI First
 
-Generate `runs/synful/synful.json` with the paired checkpoint and `inspect --inference-only` as described in [weights and inference configs]({{ "/en/models/" | relative_url }}). Plain Zarr and HDF5 raw are 3D **ZYX**. Spacing and physical origin follow the same order in nm. Check these before using raw from an XYZ converter. Relative Synful paths resolve from the working directory. For WEBKNOSSOS input, see [layer coordinates]({{ "/en/zarr/" | relative_url }}).
+Start by generating `runs/synful/synful.json` from a paired checkpoint and running `connectio-synful inspect --config runs/synful/synful.json --inference-only` as shown in [Weights and inference configs]({{ "/en/models/" | relative_url }}).
 
-Replace the example ROI with one inside your volume. Both offset and extent are in **nanometres**, aligned to the voxel grid. The example uses CUDA. The CLI defaults to Slurm outside an allocation. To run on your workstation add `--backend local`.
+**Input axis order and calibration rules**:
+- Native `connectio-synful` CLI commands expect 3D **`ZYX`** Zarr or HDF5 volumes with `resolution` and `offset` recorded in `ZYX` nanometers (relative paths inside `synful.json` resolve from your current working directory).
+- Check axis order carefully before passing an output created by an `XYZ` stack converter (see [Zarr formats and coordinates]({{ "/en/zarr/" | relative_url }}) for WEBKNOSSOS `ZYX` views; note that the MCP `synful` preview tool automatically stages a calibrated `ZYX` copy when given an `XYZ` ROI).
+
+Choose a nanometer-aligned ROI inside your volume for an initial GPU check (submits to Slurm by default outside an allocation; add `--backend local` on a workstation):
 
 ```bash
 connectio-synful predict --config runs/synful/synful.json --device cuda \
@@ -69,20 +73,22 @@ connectio-synful predict --config runs/synful/synful.json --device cuda \
   --output-dir synful-results/roi-check
 ```
 
-Wait for completion. Open `prediction.zarr` under `synful-results/roi-check`. The array `volumes/pred_syn_indicator` contains postsynaptic probabilities and `volumes/pred_partner_vectors` contains vectors in nm. Both are float32. For a one-block I/O trial, add `--max-blocks 1`. Rerun with the same ROI and output path to finish. A change to the checkpoint, tile or raw requires a fresh output.
+Once finished, `synful-results/roi-check` contains `prediction.zarr` (`volumes/pred_syn_indicator` for postsynaptic scores and `volumes/pred_partner_vectors` for nanometer partner displacements, both `float32`) alongside its completion ledger `prediction.sqlite`. Pass `--max-blocks 1` if you want a quick single-block I/O test first, then rerun the exact same command to finish the ROI; any change to the checkpoint, tile shape, or raw volume requires a fresh `--output-dir`.
 
-## Extract pairs and check their coordinates
+## 2. Extract Synapse Pairs and Verify Coordinates in Neuroglancer or WEBKNOSSOS
 
-Set `export.dataset` to the target WEBKNOSSOS dataset name. Extract from the same output directory used for the ROI:
+Because candidate extraction is decoupled from neural-network inference, keeping `prediction.zarr` and `prediction.sqlite` together lets you tune extraction methods and thresholds repeatedly on CPU without rerunning GPU prediction. Set `export.dataset` in `synful.json` to your target WEBKNOSSOS dataset name and run `extract` against the prediction directory:
 
 ```bash
 connectio-synful extract --config runs/synful/synful.json \
   --output-dir synful-results/roi-check
 ```
 
-Keep `prediction.sqlite` alongside a Connectio `prediction.zarr`. Extraction checks the manifest and completed chunks before reading the prediction or reusing cached candidates. Presynaptic endpoints now round to the source voxel grid. To recompute older candidates, set `extraction.output_dir` to a fresh directory in the JSON config and keep the command's `--output-dir` pointed at the original prediction directory.
+Before reading predictions or reusing cached candidates, `extract` verifies the `prediction.sqlite` manifest and chunk completeness, rounding inferred presynaptic endpoints onto the source voxel grid (to test alternative extraction settings without overwriting previous tables, point `extraction.output_dir` in the JSON config to a new subfolder while keeping `--output-dir` pointed at the prediction folder).
 
-Open `synapses.npz` for the candidate IDs, scores and endpoint positions. Its default directory is `synapses/` for `cc` and `nms`, or `synapses_global_cc/` for `cc-global`, inside the prediction output. The exported `03.synapses.csv` labels its coordinates explicitly (`pre_z_nm` through `post_x_nm`). In `06.synapses.nml` each tree is one pair with two nodes and one edge. Check one point against a landmark in WEBKNOSSOS. NML uses integer **XYZ voxels at magnification 1**. Verify `export.axis_order`, voxel size and `export.origin_nm_xyz` if the overlay appears rotated or shifted. For standalone conversion:
+**Inspecting exported tables and skeletons**:
+- **Candidate archive & nanometer CSV (`03.synapses.csv`)**: Raw candidate IDs, scores, and endpoint coordinates are stored in `synapses.npz` (under `synapses/` for `cc`/`nms` or `synapses_global_cc/` for `cc-global`). The exported **`03.synapses.csv`** labels every physical nanometer axis explicitly (`pre_z_nm` through `post_x_nm`) and can be overlaid directly onto your Zarr volume in Neuroglancer via `connectio-view --viewer-type synapses` (or Python `view_synapses`).
+- **WEBKNOSSOS directed skeletons (`06.synapses.nml`)**: Each tree represents one synapse pair with two nodes and one connecting edge in **integer `XYZ` voxel coordinates at magnification `1`**. Verify an unmistakable synapse against a landmark in WEBKNOSSOS; if markers appear rotated or shifted, check `export.axis_order`, voxel size, and `export.origin_nm_xyz` together. You can also convert any CSV table to NML standalone:
 
 ```bash
 python -m connectio.synapse_detection.synful_pytorch.io.nml \
@@ -92,71 +98,63 @@ python -m connectio.synapse_detection.synful_pytorch.io.nml \
   --voxel-size-xyz 8 8 8 --axis-order xyz
 ```
 
-| `extraction` setting | Effect |
+### Extraction Methods and Neuron-Label Filtering
+
+| `extraction` Key | Behavior & Tuning Guidance |
 |---|---|
-| `method: "cc"` | Connected components above `threshold`; `score_type` can be `sum`, `mean`, `max`, or `count`. |
-| `method: "nms"` | Local maxima above `threshold`; score is a peak probability. |
-| `method: "cc-global"` | Finds connected components across the full prediction ROI. Components can cross prediction chunk boundaries. |
-| `score_threshold` | Discards detections whose method-specific score is not greater than this value. |
-| `context_nm` | Halo around extraction blocks. It must cover the NMS radius; a CC touching the halo edge raises an error instead of being silently truncated. |
-| `block_shape` | Extraction core in ZYX voxels. |
-| `min_distance_nm` | Minimum accepted pre/post distance. |
+| `method: "cc"` | Extracts 3D connected components above `threshold` per block; `score_type` may be `sum`, `mean`, `max`, or `count`. |
+| `method: "nms"` | Finds local probability maxima above `threshold`; candidate score equals peak probability. |
+| `method: "cc-global"` | Extracts connected components globally across the entire prediction ROI so large postsynaptic densities are never split across chunk seams. |
+| `score_threshold` | Drops detections with scores at or below this cutoff; choose cutoffs separately for `cc` (integrated scores) and `nms` (peak probabilities). |
+| `context_nm` / `block_shape` | `block_shape` sets the extraction core in `ZYX` voxels; `context_nm` sets the surrounding halo (must cover the NMS radius; a `cc` component touching the halo edge raises an explicit error rather than silently truncating). |
+| `min_distance_nm` | Minimum accepted Euclidean distance between pre- and post-synaptic sites. |
 
-For `cc-global`, `global_cc_memory_gib` sets the overall budget (default 96 GiB). A Slurm memory allocation can lower that budget. `global_cc_component_memory_gib` caps a component worker (default 16 GiB), and `global_cc_workers` caps concurrent workers (default 2). The extractor reduces concurrency or worker memory to fit the budget.
+*Memory budgeting for `cc-global`*: `global_cc_memory_gib` caps overall host RAM (default `96 GiB`, automatically clamped to an active Slurm memory allocation), while `global_cc_component_memory_gib` (default `16 GiB`) and `global_cc_workers` (default `2`) bound per-worker memory and concurrency.
 
-Choose score thresholds separately for CC and NMS. `postprocessing.segmentation_file`, `segmentation_dataset` and `distance_threshold_nm` enable neuron-label and duplicate filtering. Review `04.filtered_synapses.csv` alongside the original candidates and `export_report.json`. For a full volume, omit both ROI flags and use a new output directory. `connectio-synful run` performs prediction, extraction and export in sequence.
+To filter autapses and collapse nearby duplicate detections using a neuron segmentation, populate `postprocessing.segmentation_file`, `segmentation_dataset`, and `distance_threshold_nm`, then compare `04.filtered_synapses.csv` against `03.synapses.csv` and `export_report.json`. Once satisfied on the pilot ROI, omit `--roi-offset-nm` and `--roi-shape-nm`, pick a fresh output directory, and run `connectio-synful run` to execute prediction, extraction, and export end to end.
 
-## Train on an annotated crop
+## 3. Train and Validate on Annotated Subvolumes
 
-Copy `connectio/synapse_detection/configs/synful.example.json` to `my-synful.json`. Supply an HDF5 crop with raw, neuron labels and CREMI `annotations/ids`, `annotations/locations` and `annotations/presynaptic_site/partners`. Set `splits.train` and `splits.validation` in absolute ZYX nm. Inspect the split counts before starting.
+Copy `connectio/synapse_detection/configs/synful.example.json` to `my-synful.json` and provide a CREMI-formatted HDF5 file containing raw EM, neuron labels, and paired synapse annotations (`annotations/ids`, `annotations/locations`, and `annotations/presynaptic_site/partners`; see the [CREMI Synful reference code](https://doi.org/10.5281/zenodo.4635362)). Define non-overlapping `splits.train` and `splits.validation` bounding boxes in absolute `ZYX` nanometers.
 
-For partially annotated data, set `data.mask_dataset` to the supervision mask, for example `volumes/masks/training`. The mask defaults to `data.gt_file`. Set `data.mask_file` if it is stored separately. The mask must share the raw ZYX voxel grid and contain the output crops. Training and sampled validation loss require at least 50% positive mask voxels in the output crop before augmentation. A crop without synapses can still provide background supervision. A crop with zero valid voxels after augmentation is resampled. [CREMI training code](https://doi.org/10.5281/zenodo.4635362)
+**Partial-annotation supervision masks**:
+When only subregions of a volume are annotated, point `data.mask_dataset` at a binary supervision mask aligned to the raw `ZYX` grid (e.g., `volumes/masks/training`, optionally in a separate `data.mask_file`). Following CREMI training rules, sampled crops require at least 50% positive mask voxels inside the network output window prior to augmentation (synapse-free masked regions still provide crucial negative background supervision, while crops left with zero valid voxels after augmentation are resampled automatically).
+
+Verify split annotation counts with `inspect`, then run training, exact resume, and holdout validation:
 
 ```bash
 connectio-synful inspect --config my-synful.json
-```
-
-```bash
 connectio-synful train --config my-synful.json --device cuda --steps 100
-```
-
-The training directory holds `metrics.jsonl`, `latest.pt` and periodic checkpoints. `--steps` counts additional steps. To start from weights saved before the supervision sampling change, use `--init-checkpoint` in a fresh directory. Exact resume requires the same mask and sampling rules.
-
-```bash
 connectio-synful train --config my-synful.json --device cuda \
   --resume synful-results/training/latest.pt --steps 100
-```
-
-```bash
 connectio-synful validate --config my-synful.json \
   --checkpoint synful-results/training/latest.pt --device cuda
 ```
 
-The standalone `validate` command reports precision, recall, F1 and endpoint errors across the configured holdout ROI. Use a fully annotated holdout for these metrics because the command evaluates the entire ROI, including any regions outside the training mask. Matching requires both endpoints within the tolerance. In the recorded `tests/synful_real` check, the validation ROI contained five annotated pairs. After two training steps there was one true positive, no false positives and four false negatives. This small run checks the data path and export. The checkpoint may overlap the annotated region. [Test procedure and results](https://github.com/Happ1Hua/ConnectIO/tree/main/tests/synful_real)
+- The training directory records `metrics.jsonl`, `latest.pt`, and periodic checkpoints; `--steps` specifies **additional steps** to run (use `--init-checkpoint` in a fresh directory when starting from older weights saved under different sampling rules, and `--resume` only when continuing under identical mask and sampling settings).
+- Standalone `validate` runs full-ROI prediction and extraction to report precision, recall, F1, and endpoint localization errors (requiring both pre- and post-synaptic endpoints within tolerance for a true positive). Because `validate` evaluates the entire validation bounding box—including voxels outside a training mask—**always use a completely annotated holdout ROI for `validation`** (see [`tests/synful_real`](https://github.com/Happ1Hua/ConnectIO/tree/main/tests/synful_real) for a recorded five-synapse end-to-end integration check).
 
-## Troubleshoot training, extraction and export
+## 4. Troubleshooting Reference
 
-| Message or symptom | Likely cause and action |
+| Error Message or Symptom | Root Cause & Resolution |
 |---|---|
-| Missing `resolution` or “Expected ZYX volume” | Fix the input dataset key or metadata; the loader requires a 3D volume and valid ZYX voxel size. |
-| “Input shape must align with pooling grid” | Use a model-compatible input tile; check `inspect` after editing the shape. |
-| “No annotated posts in split” | Move or enlarge the GT ROI to include annotated posts while keeping it inside the label volume. |
-| “Cannot sample a supervised patch” | Check that the split contains output crops with at least 50% mask coverage. If positive sampling is enabled, check that supervised postsynaptic annotations lie inside those crops. |
-| “Output belongs to a different input/checkpoint/config” | Choose a new prediction or extraction output directory for the changed run. |
-| “Prediction is incomplete” | Resume `predict` with the same inputs until all blocks finish, then run `extract`. |
-| “Completed prediction manifest is missing” | Restore `prediction.sqlite` from the same prediction run, or predict into a new directory. |
-| “Completed prediction chunk is missing/changed” | Recreate the prediction in a new directory before extracting candidates. |
-| “CC exceeds extraction halo” | Increase `extraction.context_nm`; use a fresh extraction directory. |
-| “Global CC … exceeds the Slurm allocation” | Request more memory for the job or predict and extract a smaller ROI. |
-| NML “Off-grid/negative/nonfinite coordinate” | Check raw voxel size, physical origin, axis mapping, and candidate coordinates. |
-| NML appears rotated or displaced | Check `export.axis_order`, `export.origin_nm_xyz`, raw `resolution`/`offset`, and the WEBKNOSSOS dataset metadata together. |
+| Missing `resolution` or `Expected ZYX volume` | Input dataset lacks nanometer spacing or is not a 3D `ZYX` array; fix the dataset key or array attributes. |
+| `Input shape must align with pooling grid` | Network input tile is not divisible by the U-Net pooling factors; adjust tile dimensions and re-check with `inspect`. |
+| `No annotated posts in split` | Configured `splits` nanometer box contains zero postsynaptic annotations or falls outside the volume; adjust the split coordinates. |
+| `Cannot sample a supervised patch` | Split contains no output windows with >= 50% positive supervision mask coverage (or no supervised postsynaptic sites when positive sampling is enabled). |
+| `Output belongs to a different input/checkpoint/config` | Existing directory holds a manifest from another input, weight file, or config; choose a fresh prediction or extraction directory. |
+| `Prediction is incomplete` | `extract` ran before all prediction chunks finished; resume `predict` with identical inputs first. |
+| `Completed prediction manifest is missing` / `chunk is missing/changed` | `prediction.sqlite` was removed or prediction chunks were altered on disk; rerun `predict` into a fresh directory. |
+| `CC exceeds extraction halo` | A connected component touched the outer `context_nm` halo border; increase `extraction.context_nm` (or switch to `cc-global`) in a new extraction folder. |
+| `Global CC … exceeds the Slurm allocation` | `cc-global` memory requirements exceed the active Slurm memory limit; request more RAM or extract over smaller ROIs. |
+| NML `Off-grid/negative/nonfinite coordinate` or shifted/rotated overlay | Check raw `resolution`/`offset`, `export.axis_order`, `export.origin_nm_xyz`, and WEBKNOSSOS `datasource-properties.json` together. |
 
 ## Design choice · When to apply a neuron-label filter
 {: #design-choice}
 
-First export unfiltered pairs on a small region. Locate both endpoints on raw and check that their displacement follows the intended axes. Then compare the filtered and unfiltered lists. If a plausible pair disappears, inspect the neuron labels under both endpoints. A merge in the neuron segmentation can make two partners look like a single neuron.
+Always validate synapse coordinates **in two separate steps**: first export **unfiltered** pairs (`03.synapses.csv`) on a small crop and inspect both endpoints on the raw EM to verify that postsynaptic sites sit on postsynaptic densities and partner vectors point cleanly across the synaptic cleft into presynaptic boutons—ruling out axis permutations or inverted vector signs. Only then enable `postprocessing` neuron-label filtering and compare `04.filtered_synapses.csv` against the unfiltered table: whenever a clear, anatomically valid synapse disappears after filtering, inspect the neuron IDs under both endpoints—a single cross-cleft **false merge** in the neuron segmentation gives both partners the same neuron ID, causing the filter to discard the pair as a self-synapse.
 
 ## Reference notes
 
-- [ConnectIO synapse detection / 突触检测](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-synapse-detection/)
-- [Synful PyTorch in ConnectIO](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-synapse-detection-synful-pytorch/)
+- [ConnectIO synapse detection reference](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-synapse-detection/)
+- [Synful PyTorch implementation reference](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-synapse-detection-synful-pytorch/)

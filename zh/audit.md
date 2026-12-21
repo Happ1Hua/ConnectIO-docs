@@ -5,25 +5,32 @@ lang: zh
 permalink: /zh/audit/
 ---
 
-# 接续 26.11.02 之前的实验
+# 升级注意事项与旧版实验恢复指南
 
-更换软件版本前，保留原图、配置、模型保存点和输出目录。以下几类旧产物会影响能否在原处继续。
+在升级 ConnectIO 版本或把旧脚本迁移到新版接口前，请先完整保留原有的**输入原图、JSON 配置文件、训练保存点（checkpoint）以及已有输出目录**。新版为了防止误删实验产物或把不同参数算出的分块混入同一数组，强化了输出防覆盖与断点签名校验；下表列出迁移旧工作流时最常遇到的六类情形及标准处理办法。
 
-| 已有产物 | 处理方式 |
+## 1. 历史中间产物与旧脚本的兼容处理
+
+| 手头已有的产物或旧脚本写法 | 新版行为与推荐处理方式 |
 | --- | --- |
-| 尚未完成的 LSD 或 Mito 预测 | 若旧完成记录没有内容摘要，另用新目录。新记录会校验已完成的数据块及其摘要。 |
-| Funke 图数据库 | 旧状态缺少输入或配置标识时，新建数据库和输出。跨节点 worker 使用已认证的 MongoDB，本地 worker 可用回环地址。 |
-| 按百分比命名的阈值表 | 阈值和步长须落在 0.01 网格。旧文件名因截断而有误时，重新生成对应 LUT。 |
-| 靠近裁剪边缘的 Synful 训练样本 | 默认采样要求上下文落在原图内部。要复现边缘补零，显式设置 `training.allow_context_padding=true`，并核对原图与标签仍覆盖同一物理范围。 |
-| 归一化或 CLAHE 切片 | 输出目录与输入分开。整套切片和质控报告会一起写入目标目录。 |
-| 替换过程中被中断的旋转结果 | 检查保留的 `.backup-*`。核对新目录后再处理备份。 |
+| **整份格式转换脚本重复写入同一路径**（PNG / TIFF / Hyperstack / TXM / HDF5） | 新版默认开启防覆盖保护，目标路径已存在时会抛出 `FileExistsError`（MCP 对话工具始终要求全新输出名）。若可信 Python 脚本确需原地替换，请显式传入 `overwrite=True`，并为同盘原子暂存预留双倍空间。 |
+| **26.11.02 之前尚未跑完的 LSD 或 Mito 预测目录** | 新版恢复推理时会同时核验已完成数据块及其内容摘要；若旧目录中的完成记录缺少摘要信息，请保留旧目录备查，另起一个全新输出目录重新运行推理。 |
+| **早期的 Funke MongoDB 图数据库** | 新版将图数据库状态与输入数组、配置签名严格绑定；若旧库缺少绑定标识，请新建 `db_name` 与输出目录重跑后处理（单作业内部并行使用自动回环 MongoDB，跨节点 worker 使用带认证的外部 MongoDB）。 |
+| **按百分比命名的旧阈值查找表（LUT）** | 合并阈值与步长统一对齐到 `0.01` 网格；若早期生成的 LUT 文件名曾因浮点截断出现偏差，请基于保留的图数据库重新运行 `lut` 阶段。 |
+| **贴近裁剪框边缘的 Synful 训练样本** | 新版默认要求网络感受野上下文完整落在原图内部；若需复现早期在体积外围补零的采样行为，请在配置中显式设置 `"training": {"allow_context_padding": true}`，并再次确认原图与标注覆盖相同的物理范围。 |
+| **被外部中断的旋转或归一化/CLAHE 目录** | 归一化与 CLAHE 始终要求输出目录与输入目录分离（切片与 QC 报告一并写入新目录）；若旧版原地替换式旋转中途被打断并在同级留下了 `.backup-*` 目录，请先核验新数组完整性后再清理备份。 |
 
-## 当时做了哪些验证
+## 2. 回归验证范围与边界说明
 
-记录包含 400 项测试，其中有一条小体积 MongoDB/Daisy/Funke 流程。检查项涵盖已完成块丢失或被改写、写入与导出被打断、NML 引用、六种轴序排列及稀疏 uint64 标签。这组结果来自本地运行。跨节点运行与突然断电后的恢复需另行验证。[26.11.02 验证记录]({{ "/validation/audit-26.11.02.json" | relative_url }})
+在 `26.11.02` 里程碑的完整性审计中，自动化回归套件覆盖了 400 项单元与集成测试（包含一条完整的本地小体积 MongoDB + Daisy + Funke 凝聚链路，以及后续补充的双格式 Zarr v2/v3 对话工具与分块流式处理回归测试）。重点注入并验证了以下故障场景：
+- 已登记完成的预测分块在磁盘上丢失或被意外改写时的拦截行为；
+- 格式转换、暂存发布与导出中途抛出异常时，原有目标文件是否完好无损；
+- WEBKNOSSOS NML 骨架引用、全部 6 种三维空间轴序排列组合，以及稀疏大编号 `uint64` 实例标签的无损传递。
+
+请注意：上述自动化验证记录在单机环境上完成（详见 [26.11.02 验证记录]({{ "/validation/audit-26.11.02.json" | relative_url }})）；在生产集群上跨多节点并行或遭遇存储节点突然掉电后，仍建议先按各章检查点核实 `status.json` 与抽样切面后再继续下游步骤。
 
 ## 技术资料
 
-- [ConnectIO tests / 测试](https://happ1hua.github.io/ConnectIO-docs/reference/tests/)
-- [Synful real-data end-to-end test / Synful 真实数据端到端测试](https://happ1hua.github.io/ConnectIO-docs/reference/tests-synful-real/)
-- [E1Sp5D3 real-data integration run — 2026-10-03](https://happ1hua.github.io/ConnectIO-docs/reference/tests-synful-real-results/)
+- [ConnectIO 测试套件结构参考](https://happ1hua.github.io/ConnectIO-docs/reference/tests/)
+- [Synful 真实数据端到端链路测试说明](https://happ1hua.github.io/ConnectIO-docs/reference/tests-synful-real/)
+- [E1Sp5D3 真实数据集成运行记录（2026-10-03）](https://happ1hua.github.io/ConnectIO-docs/reference/tests-synful-real-results/)

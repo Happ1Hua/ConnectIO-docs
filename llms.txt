@@ -1,52 +1,77 @@
 # ConnectIO
 
-> Electron microscopy volume preparation, segmentation and synapse detection with Python and Slurm.
+> Electron microscopy (EM) 3D volume preparation, Zarr v2/v3 conversion, LSD/ACRLSD neuron segmentation, mitochondrial instance segmentation, large & small vesicle segmentation, Synful synapse detection, and Slurm job monitoring via Python, CLI, or stdio MCP (`connectio-mcp`).
+
+ConnectIO supports three execution surfaces:
+- **Constrained MCP stdio server (`connectio-mcp`)**: Exposes 53 operations through 6 tools (`files`, `operations`, `process`, `jobs`, `mitochondria`, `demo`) inside a dedicated `--workspace`, with automatic Python environment probing and dry-run preflight (`execute=false`).
+- **Developer preflight & catalog (`connectio-run`)**: Run `connectio-run --catalog` to inspect interpreter packages, import status, and parameter schemas, or `--dry-run` to validate Python call arguments without writing data.
+- **CLI & Python API**: Default to Slurm submission (`backend="slurm"`) where supported; pass `CONNECTIO_EXECUTION_BACKEND=local` or `backend="local"` for workstation execution.
 
 ## Agent instructions
 
-- [Skills.md](https://happ1hua.github.io/ConnectIO-docs/Skills.md): Workflow selection and checks.
+- [Skills.md](https://happ1hua.github.io/ConnectIO-docs/Skills.md): Operational checklist for selecting MCP vs CLI/Python, verifying axis order and nm calibration, preventing accidental overwrites, routing tasks across modules, and polling Slurm jobs.
 
 ## English manual
 
-- [Migration notes](https://happ1hua.github.io/ConnectIO-docs/en/audit/)
-- [The digspider experiment](https://happ1hua.github.io/ConnectIO-docs/en/case-study/)
-- [Release notes](https://happ1hua.github.io/ConnectIO-docs/en/changelog/)
-- [Conversion, crop and resampling](https://happ1hua.github.io/ConnectIO-docs/en/formats/)
-- [Install and convert a stack](https://happ1hua.github.io/ConnectIO-docs/en/getting-started/)
+### Getting started & job monitoring
+- [User manual](https://happ1hua.github.io/ConnectIO-docs/en/): End-to-end workflow map connecting volume preparation, neuron/mitochondria segmentation, and synapse detection.
+- [Install and convert a stack](https://happ1hua.github.io/ConnectIO-docs/en/getting-started/): Install optional extras, convert four bundled PNG slices to Zarr locally, and inspect metadata or Neuroglancer overlays.
 - [One-click MCP demos](https://happ1hua.github.io/ConnectIO-docs/en/demo/)
-- [Job monitor](https://happ1hua.github.io/ConnectIO-docs/en/gui/)
-- [User manual](https://happ1hua.github.io/ConnectIO-docs/en/)
-- [From affinities to labels](https://happ1hua.github.io/ConnectIO-docs/en/lsd-guide/)
-- [Mitochondrial segmentation](https://happ1hua.github.io/ConnectIO-docs/en/mito/)
-- [Weights and inference configs](https://happ1hua.github.io/ConnectIO-docs/en/models/)
-- [Prepare a TIFF stack](https://happ1hua.github.io/ConnectIO-docs/en/modules/)
-- [Memory and recovery](https://happ1hua.github.io/ConnectIO-docs/en/optimization/)
-- [Neuron segmentation stages](https://happ1hua.github.io/ConnectIO-docs/en/pipeline/)
-- [LSD training and label export](https://happ1hua.github.io/ConnectIO-docs/en/segmentation/)
-- [Local and Slurm execution](https://happ1hua.github.io/ConnectIO-docs/en/slurm/)
-- [Synapse detection](https://happ1hua.github.io/ConnectIO-docs/en/synful/)
-- [Zarr formats and coordinates](https://happ1hua.github.io/ConnectIO-docs/en/zarr/)
+- [Job monitor](https://happ1hua.github.io/ConnectIO-docs/en/gui/): Track Slurm jobs in `connectio-gui`, submit a four-slice smoke test, and query the read-only `/api/jobs` JSON endpoints.
+
+### Volume preparation & Zarr conventions
+- [Prepare a TIFF stack](https://happ1hua.github.io/ConnectIO-docs/en/modules/): Run 2D TIFF slice QC, sliding-window intensity normalization, pilot/full-stack CLAHE, and pairwise slice alignment before 3D conversion.
+- [Conversion, crop and resampling](https://happ1hua.github.io/ConnectIO-docs/en/formats/): Convert PNG/TIFF/Hyperstack/TXM/HDF5/WKW/Precomputed/WEBKNOSSOS Zarr3 volumes, crop `XYZ` ROIs, and stream blockwise rotation or resampling.
+- [Zarr formats and coordinates](https://happ1hua.github.io/ConnectIO-docs/en/zarr/): Choose between Zarr v2 and Zarr v3, keep `axes`, `resolution`, and `offset` consistent across `XYZ` and `ZYX` modules, and safely overwrite or stage outputs.
+
+### Neuron segmentation (LSD / ACRLSD)
+- [Neuron segmentation stages](https://happ1hua.github.io/ConnectIO-docs/en/pipeline/): Run or resume the stage-based pipeline (`lsd` → `acrlsd` → `fragments` → `agglomerate` → `segment`/`export_agglomerates`) with `connectio-segment`.
+- [From affinities to labels](https://happ1hua.github.io/ConnectIO-docs/en/lsd-guide/): Extract blockwise watershed fragments, build RAG merge graphs via MongoDB, compare Waterz merge thresholds, and export flat labels or WEBKNOSSOS agglomerates.
+- [LSD training and label export](https://happ1hua.github.io/ConnectIO-docs/en/segmentation/): Prepare ground-truth Zarr datasets, train `connectio-train-lsd` and `connectio-train-acrlsd`, evaluate VOI/RAND metrics, and export segmentations.
+
+### Mitochondria, vesicles & synapses
+- [Mitochondrial segmentation](https://happ1hua.github.io/ConnectIO-docs/en/mito/): Predict foreground and boundary probabilities with bundled `connectio-mito` weights, run seeded watershed, and restore instance labels to the native acquisition grid.
+- [Vesicle segmentation](https://happ1hua.github.io/ConnectIO-docs/en/vesicle/): Segment large and small 3D synaptic vesicles on 8 nm isotropic EM with `connectio-vesicle`, including cross-class overlap deduplication, adaptive gray-shell trimming, and SHA-256 verified external weights.
+- [Synapse detection](https://happ1hua.github.io/ConnectIO-docs/en/synful/): Predict synaptic site scores and partner vectors with `connectio-synful`, review detections in Neuroglancer, filter by neuron labels, and export CSV or WEBKNOSSOS NML.
+
+### Execution, models & engineering reference
+- [Weights and inference configs](https://happ1hua.github.io/ConnectIO-docs/en/models/): Preset templates (`spider`, `fib25`, `hemi`, `multidataset`, `synful-e1sp5d3`), checkpoint SHA-256 inspection, and external checkpoint directory layout.
+- [Local and Slurm execution](https://happ1hua.github.io/ConnectIO-docs/en/slurm/): Configure `CONNECTIO_EXECUTION_BACKEND`, site environment variables, stage-local vs external MongoDB workers, and `connectio-mcp` cluster submission.
+- [Memory and recovery](https://happ1hua.github.io/ConnectIO-docs/en/optimization/): Tune blockwise memory budgets, thread counts, resample journals, and resumable chunk-completeness markers after interrupted runs.
+- [The digspider experiment](https://happ1hua.github.io/ConnectIO-docs/en/case-study/): Worked troubleshooting case study diagnosing slice-461 registration drift and an affinity-training configuration error.
+- [Migration notes](https://happ1hua.github.io/ConnectIO-docs/en/audit/): CLI/API compatibility notes, whole-output overwrite protection defaults, and historical script migration paths.
+- [Release notes](https://happ1hua.github.io/ConnectIO-docs/en/changelog/): Summary of functional changes across Zarr v2/v3 I/O, segmentation, Mito, Synful, GUI job monitoring, and MCP tools.
 
 ## 中文手册
 
-- [升级与恢复](https://happ1hua.github.io/ConnectIO-docs/zh/audit/)
-- [digspider 实验记录](https://happ1hua.github.io/ConnectIO-docs/zh/case-study/)
-- [版本记录](https://happ1hua.github.io/ConnectIO-docs/zh/changelog/)
-- [转换、裁剪与重采样](https://happ1hua.github.io/ConnectIO-docs/zh/formats/)
-- [安装与首次转换](https://happ1hua.github.io/ConnectIO-docs/zh/getting-started/)
+### 入门与作业监控
+- [使用手册](https://happ1hua.github.io/ConnectIO-docs/zh/)：从切片准备、三维转换到神经元分割、线粒体分割与突触检测的整体路线图。
+- [安装与首次转换](https://happ1hua.github.io/ConnectIO-docs/zh/getting-started/)：按模块安装环境依赖，在本机把四张示例 PNG 转为 Zarr 并核对元数据与可视化结果。
 - [MCP 一键演示](https://happ1hua.github.io/ConnectIO-docs/zh/demo/)
-- [作业监控](https://happ1hua.github.io/ConnectIO-docs/zh/gui/)
-- [使用手册](https://happ1hua.github.io/ConnectIO-docs/zh/)
-- [从亲和图生成标签](https://happ1hua.github.io/ConnectIO-docs/zh/lsd-guide/)
-- [线粒体分割](https://happ1hua.github.io/ConnectIO-docs/zh/mito/)
-- [权重与推理配置](https://happ1hua.github.io/ConnectIO-docs/zh/models/)
-- [从 TIFF 切片准备原图](https://happ1hua.github.io/ConnectIO-docs/zh/modules/)
-- [内存与续跑](https://happ1hua.github.io/ConnectIO-docs/zh/optimization/)
-- [神经元分割流程](https://happ1hua.github.io/ConnectIO-docs/zh/pipeline/)
-- [LSD 训练与标签导出](https://happ1hua.github.io/ConnectIO-docs/zh/segmentation/)
-- [本机与 Slurm 执行](https://happ1hua.github.io/ConnectIO-docs/zh/slurm/)
-- [突触检测](https://happ1hua.github.io/ConnectIO-docs/zh/synful/)
-- [Zarr 格式与坐标](https://happ1hua.github.io/ConnectIO-docs/zh/zarr/)
+- [作业监控](https://happ1hua.github.io/ConnectIO-docs/zh/gui/)：启动 `connectio-gui` 查看已提交的 Slurm 作业、运行四切片冒烟测试，以及调用只读 `/api/jobs` 接口。
+
+### 体数据准备与 Zarr 坐标约定
+- [从 TIFF 切片准备原图](https://happ1hua.github.io/ConnectIO-docs/zh/modules/)：在三维转换前依次完成二维切片质控（QC）、滑窗亮度归一化、CLAHE 参数小样试验与逐层配准。
+- [转换、裁剪与重采样](https://happ1hua.github.io/ConnectIO-docs/zh/formats/)：在 PNG/TIFF/Hyperstack/TXM/HDF5/WKW/Precomputed/WEBKNOSSOS Zarr3 之间转换数据，并执行 `XYZ` 裁剪、分块旋转与重采样。
+- [Zarr 格式与坐标](https://happ1hua.github.io/ConnectIO-docs/zh/zarr/)：理解 Zarr v2 与 v3 选择、`axes`/`resolution`/`offset` 物理坐标规则，以及跨 `XYZ`/`ZYX` 模块的对齐与防覆盖策略。
+
+### 神经元分割（LSD / ACRLSD）
+- [神经元分割流程](https://happ1hua.github.io/ConnectIO-docs/zh/pipeline/)：通过 `connectio-segment` 按阶段运行或续跑 `lsd`、`acrlsd`、`fragments`、`agglomerate` 与标签导出。
+- [从亲和图生成标签](https://happ1hua.github.io/ConnectIO-docs/zh/lsd-guide/)：分块提取分水岭超体素片段、借助 MongoDB 构建区域邻接图、对比多组 Waterz 合并阈值并导出扁平标签或 WEBKNOSSOS 聚合体。
+- [LSD 训练与标签导出](https://happ1hua.github.io/ConnectIO-docs/zh/segmentation/)：准备真值标注与掩膜 Zarr、运行 `connectio-train-lsd` 与 `connectio-train-acrlsd`、计算 VOI/RAND 评估指标及导出结果。
+
+### 线粒体、囊泡与突触检测
+- [线粒体分割](https://happ1hua.github.io/ConnectIO-docs/zh/mito/)：使用 `connectio-mito` 内置权重预测前景与边界、执行种子分水岭分割，并将实例标签恢复到原始采集网格。
+- [囊泡分割](https://happ1hua.github.io/ConnectIO-docs/zh/vesicle/)：使用 `connectio-vesicle` 在 8 nm 等体素电镜上完成大、小囊泡三维实例分割、跨类别重叠去重、自适应灰度修边与外部权重校验。
+- [突触检测](https://happ1hua.github.io/ConnectIO-docs/zh/synful/)：使用 `connectio-synful` 预测突触位点与配对方向向量，在 Neuroglancer 中复核结果、按神经元标签过滤并导出 CSV 或 WEBKNOSSOS NML。
+
+### 执行环境、模型权重与参考资料
+- [权重与推理配置](https://happ1hua.github.io/ConnectIO-docs/zh/models/)：预设模板（`spider`、`fib25`、`hemi`、`multidataset`、`synful-e1sp5d3`）、权重 SHA-256 预检命令与外部权重目录规范。
+- [本机与 Slurm 执行](https://happ1hua.github.io/ConnectIO-docs/zh/slurm/)：配置本机与集群执行后端、站点环境变量、单作业自动 MongoDB 与跨作业外部 MongoDB，以及 `connectio-mcp` 集群提交边界。
+- [内存与续跑](https://happ1hua.github.io/ConnectIO-docs/zh/optimization/)：控制分块内存预算与线程数、理解重采样日志（journal）与推理分块完成标记的安全续跑条件。
+- [digspider 实验记录](https://happ1hua.github.io/ConnectIO-docs/zh/case-study/)：完整复盘第 461 层附近切片配准失锁与亲和图训练配置错误的定位与修复过程。
+- [升级与恢复](https://happ1hua.github.io/ConnectIO-docs/zh/audit/)：命令行与 Python 接口兼容对照、整份输出默认防覆盖机制及历史脚本迁移说明。
+- [版本记录](https://happ1hua.github.io/ConnectIO-docs/zh/changelog/)：Zarr v2/v3 读写、分割流水线、线粒体与突触模块、只读作业监控及 MCP 工具的变更摘要。
 
 ## Detector selection and job history
 

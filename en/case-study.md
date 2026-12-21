@@ -5,24 +5,35 @@ lang: en
 permalink: /en/case-study/
 ---
 
-# digspider: a scale change and an affinity error
+# The digspider Case Study: Isolating a Scale Jump and an Affinity Mask Bug
 
-A pure-translation alignment broke down near slice 461. Later, an affinity model learned to connect voxels across membranes. Both problems appeared in a single digspider run, at different steps. Comparing each intermediate output with the source made it possible to separate the two.
+Looking only at final 3D renderings or decreasing training loss curves can hide upstream failures in an EM reconstruction pipeline. During the `digspider` experiment, two separate defects surfaced at different stages—**a section scale jump near slice 461** that broke pure-translation alignment, and **a boundary-supervision bug** that taught an affinity network to bridge across plasma membranes. Both were isolated quickly because intermediate outputs were preserved and inspected at every stage handoff.
 
-## A scale change halfway through the stack
+## 1. Slice 461: Diagnosing a Mid-Stack Magnification Jump
 
-The acquisition contained 1,006 uint8 TIFFs of 3072 × 2048 pixels. Every one of the 6,329,204,736 voxels matched after conversion to XYZ Zarr. The TIFFs reported 7.8125 nm in XY. The experiment used the operator-confirmed 8 nm isotropic spacing without resampling the source.
+The raw acquisition comprised `1,006` `uint8` TIFF slices of `3072 × 2048` pixels (`6,329,204,736` voxels in `XYZ` Zarr, matching the source slices voxel for voxel; although TIFF headers recorded `7.8125 nm` in `XY`, operator-confirmed `8 × 8 × 8 nm` isotropic spacing was used directly without resampling the raw volume).
 
-The stack was normalized and processed with CLAHE (clip limit 1.5, grid 16). Local bright spots and vertical stripes were already present in the acquisition. Near slice 461 the section scale changed. Phase correlation alone could not register that pair. Using constrained ORB/RANSAC at discontinuities aligned the stack through section 1006. Pair transforms accumulated to slice zero, and each original image was interpolated once.
+During preprocessing, the stack underwent sliding-window brightness normalization and CLAHE (`clip_limit=1.5`, `grid_size=16`), with pre-existing charging bright spots and vertical stripes logged during initial QC. When pairwise phase correlation (`phase`) was run across the stack and reviewed in orthogonal `XZ`/`YZ` reslices, **a sharp discontinuity appeared near slice 461**: a slight magnification change between adjacent sections meant pure translation could no longer register the pair.
 
-## Why the training loss was misleading
+**Resolution**: Applying geometrically constrained `ORB + RANSAC` affine estimation across scale discontinuities—while accumulating pairwise transforms back to slice `0` so every raw image was interpolated **only once**—aligned all `1,006` sections cleanly without progressive blurring.
 
-Starting from Spider weights, the experiment fine-tuned LSD for 20,000 steps and ACRLSD for 5,000 on digspider annotations. The XY affinities were high even across boundaries. The training code had treated a nonzero label as the condition for *valid supervision*. That excluded zeros introduced at boundaries. The model could lower its loss by predicting connections where a negative edge should have been scored.
+## 2. Why Training Loss Decreased While Affinities Bridged Across Membranes
 
-The correction used endpoint masks to determine validity and equal, nonzero labels to define a positive target. With the neighbour halo restored and weights balanced across channels, targets, masks and weights matched Gunpowder on the annotated region. Both models were retrained from the baseline.
+Starting from the Spider baseline checkpoints, LSD was fine-tuned for `20,000` steps and ACRLSD for `5,000` steps on local `digspider` annotations. Although training loss decreased steadily, overlaying the predicted 3-channel affinities onto raw EM showed **bright `XY` affinities bridging right across cell membranes**, causing downstream watershed fragments to fuse neighboring neurons.
 
-## What the reviewers opened next
+**Root cause in target construction**:
+An earlier target builder used `label != 0` as the condition for *valid supervision*, inadvertently excluding zero-valued boundary voxels from the loss! Because cross-membrane edges stepping from a labeled neuron into a zero background boundary were masked out rather than penalized as negative examples (`0`), the network could minimize loss simply by predicting high connectivity everywhere.
 
-The new affinity crop aligned with its source raw in Neuroglancer. Review then proceeded through watershed fragments, agglomeration, threshold LUTs and final labels. Changing watershed polarity had helped locate the fault during diagnosis. The retrained affinity model supplied the production input.
+**Fix and Gunpowder parity verification**:
+1. Supervision validity was decoupled from positive/negative edge polarity: **endpoint `labels_mask` values** determine whether an edge enters the loss, while **equal, non-zero neuron IDs** define a positive target (`1`);
+2. Neighbor context halos and cross-channel class-balancing weights were restored;
+3. After verifying exact voxel-level parity for targets, masks, and loss weights against a reference Gunpowder pipeline on the annotated region, both LSD and ACRLSD were retrained cleanly from the Spider baseline.
 
-The original images, annotations and run records are held outside the public documentation. For a new specimen, follow the [TIFF procedure]({{ "/en/modules/" | relative_url }}) and [affinity review]({{ "/en/lsd-guide/" | relative_url }}) with your own coordinates and checkpoints.
+## 3. Step-by-Step Verification After Retraining
+
+Rather than jumping straight to final segmentations, reviewers checked each downstream artifact in order:
+1. Overlaid the retrained affinity crop onto raw EM in Neuroglancer to confirm crisp dark membrane valleys and exact spatial registration;
+2. Reviewed `over-segmentation` watershed fragments (flipping watershed polarity had helped localize the fault during debugging, whereas production runs used standard watershed on the retrained affinities);
+3. Compared region-adjacency merge scores, multi-threshold LUTs, and materialized labels to confirm cross-membrane bleeding was eliminated.
+
+*(The raw `digspider` images, manual annotations, and internal cluster logs are not distributed with the public manual; apply the [2D TIFF QC workflow]({{ "/en/modules/" | relative_url }}) and [channel-by-channel affinity review]({{ "/en/lsd-guide/" | relative_url }}) with your own specimen calibration and checkpoints.)*

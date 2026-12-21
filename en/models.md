@@ -5,9 +5,9 @@ lang: en
 permalink: /en/models/
 ---
 
-# Match a checkpoint to the raw volume
+# Match Pre-Trained Checkpoints to Your Volume
 
-For pretrained inference you need the raw array and the matching checkpoint. A ground-truth mask is only needed for supervised work. The `mito-joint` checkpoint ships in `connectio/mito_segmentation/models/joint/`. For LSD and Synful, use the corresponding local bundle or download the pinned files below.
+Running pre-trained inference requires only **a calibrated 3D raw volume** and **its matching model checkpoint** (ground-truth labels and masks are needed only for supervised training or fine-tuning). Among ConnectIO's four deep-learning workflows, the `mito-joint` checkpoint ships inside the repository under `connectio/mito_segmentation/models/joint/`, while LSD/ACRLSD, Synful, and vesicle weights are stored externally and paired with your raw volume via `connectio-models configure`.
 
 ## Copyright and access
 {: #copyright}
@@ -18,16 +18,20 @@ Users with access may download and use [ConnectIO-LSD](https://huggingface.co/ha
 
 The respective rights holders retain copyright in the checkpoints, images and annotations. The software license grants no additional rights to those materials. Obtain permission before mirroring, redistributing or sublicensing a model unless its terms already allow it. The ConnectIO package includes only the lab-trained mitochondrial checkpoint. See the [weight distribution policy](https://github.com/Happ1Hua/ConnectIO/blob/main/MODEL_WEIGHTS.md).
 
-| `--bundle` | Local files | Iteration/step |
-| --- | --- | --- |
-| `spider` | `spider/lsd_450000.pt` + `spider/acrlsd_230000.pt` | 450,000 / 230,000 |
-| `digspider` | `digspider/lsd_20000.pt` + `digspider/acrlsd_5000.pt` | 20,000 / 5,000 |
-| `multidataset` | `multidataset/lsd_400000.pt` + `multidataset/acrlsd_200000.pt` | 400,000 / 200,000 |
-| `synful-e1sp5d3` | `e1sp5d3/paired_600000.pt` | 600,000 |
+## 1. Available Model Bundles
 
-## Obtain LSD or Synful weights
+| `--bundle` Name | Local Checkpoint Path(s) | Training Step(s) | Target Task & Input Convention |
+| --- | --- | --- | --- |
+| `spider` | `spider/lsd_450000.pt` + `spider/acrlsd_230000.pt` | 450,000 / 230,000 | `8×8×8 nm` `XYZ` FIB-SEM neuron affinity prediction |
+| `digspider` | `digspider/lsd_20000.pt` + `digspider/acrlsd_5000.pt` | 20,000 / 5,000 | Digspider-fine-tuned neuron LSD + ACRLSD pair |
+| `multidataset` | `multidataset/lsd_400000.pt` + `multidataset/acrlsd_200000.pt` | 400,000 / 200,000 | Multi-dataset general neuron LSD + ACRLSD pair |
+| `synful-e1sp5d3` | `e1sp5d3/paired_600000.pt` | 600,000 | `ZYX` nm-calibrated postsynaptic site & partner vector prediction |
+| `mito-joint` | Bundled `joint/spider_fibsem_mito_v1.pt` | 2,000 (selected on holdouts) | `8 nm` lateral `uint8` mitochondrial instance segmentation |
+| `vesicle` | External `vesicle/{large,hard,hard_core,direct2,step40}.pt` + `ranker.joblib` | 1,500 (large) / 6,000 & 40 (small) | `8×8×8 nm` isotropic `uint8` large & small vesicle instance segmentation |
 
-Use an account with access to the relevant model repository. Run the download and checksum commands for the model you need. If you already have the files locally, start at configuration.
+## 2. Download and Verify External LSD and Synful Checkpoints
+
+If you do not yet have a local copy of the weights and your Hugging Face account has access to the model repositories, download the pinned revisions onto shared storage and verify `SHA256SUMS` before running jobs on compute nodes:
 
 ```bash
 export HF_ENDPOINT=https://huggingface.co
@@ -38,11 +42,15 @@ hf download happyhua1/ConnectIO-Synful --revision 14f3f7eff804d1d63c53e988e5f08e
 (cd checkpoints/synful && sha256sum -c SHA256SUMS)
 ```
 
-The manifest's `upload_sha256` identifies the distributed file. The original converted-from weight may have a different hash. These exports support inference and weights-only initialization (`--init-checkpoint`). For `--resume` you need a training checkpoint containing optimizer and sampler state.
+*Hashes and training initialization*: Each manifest's `upload_sha256` identifies the distributed `.pt` export (which can differ from the original raw training archive hash). Distributed exports contain model weights and architecture metadata for inference and weights-only fine-tuning (`--init-checkpoint`); resuming an interrupted training session (`--resume`) requires a native training checkpoint containing optimizer and sampler states.
 
-## Generate and inspect a configuration
+## 3. Generate Configurations Automatically and Run Read-Only Preflight (`inspect`)
 
-Run these examples in a CPU allocation or on a workstation with `export CONNECTIO_EXECUTION_BACKEND=local`. On Slurm with the default backend, wait for each job before running a command that reads its output. Choose fresh result and config directories. For the Spider pair supply an XYZ raw array with 8 nm spacing and a physical origin.
+Use `connectio-models configure` to populate absolute paths and matching architecture parameters automatically, then run `inspect` before requesting GPUs (run inside a CPU allocation or set `export CONNECTIO_EXECUTION_BACKEND=local` on a workstation; under the default Slurm backend, wait for each command to finish before running a dependent check):
+
+### Configure and Inspect Spider Neuron Affinities
+
+Supply an `XYZ` raw Zarr calibrated at `8 × 8 × 8 nm` with a valid physical `offset`:
 
 ```bash
 connectio-models configure --bundle spider \
@@ -52,9 +60,11 @@ connectio-models inspect runs/spider/lsd.json
 connectio-models inspect runs/spider/acrlsd.json --allow-pending-lsd
 ```
 
-The output directory `runs/spider/` contains both model configs and `affinity.json`. Before LSD has run, `--allow-pending-lsd` checks the planned connection. Repeat the ACRLSD inspection without that flag after the descriptors exist. Continue with [affinity prediction and fragment merging]({{ "/en/lsd-guide/" | relative_url }}).
+This writes `lsd.json`, `acrlsd.json`, and the combined `affinity.json` stage config under `runs/spider/`. Because the 10-channel LSD output does not exist before stage 1 runs, `--allow-pending-lsd` validates the planned upstream/downstream connection; repeat `connectio-models inspect runs/spider/acrlsd.json` without that flag once descriptors are written. Next steps continue in [From affinities to labels]({{ "/en/lsd-guide/" | relative_url }}).
 
-For a paired Synful checkpoint, supply ZYX raw with nanometre coordinates:
+### Configure and Inspect Paired Synful Synapse Detection
+
+Supply a `ZYX` raw Zarr calibrated in nanometers:
 
 ```bash
 connectio-models configure --bundle synful-e1sp5d3 \
@@ -63,6 +73,7 @@ connectio-models configure --bundle synful-e1sp5d3 \
 connectio-synful inspect --config runs/synful/synful.json --inference-only
 ```
 
-Inspection reads the weights, checks architecture and tile geometry, and samples up to 32³ raw voxels. Save the reported checkpoint SHA-256. A full ROI prediction is the next check for memory and output quality. `output_resume_checked=false` means inspection left existing prediction state unchecked.
-
-ConnectIO reads `model_kwargs` (LSD) or `model` (Synful) from checkpoints that contain the architecture. Older weights need an explicit matching config. Keep Synful's vector scale (`d_scale`) with its paired weights. See [Synful prediction and export]({{ "/en/synful/" | relative_url }}) or [the bundled Mito model]({{ "/en/mito/" | relative_url }}) for the next commands.
+**What `inspect` verifies before GPU execution**:
+1. Loads the checkpoint, records its `checkpoint_sha256` for provenance, and extracts embedded architecture parameters (`model_kwargs` for LSD or `model` plus partner vector scale `d_scale` for Synful; older weights lacking embedded metadata require explicit config fields).
+2. Validates U-Net tile divisibility and samples up to a `32³` voxel corner block from `volumes/raw` to verify dtype and finite values.
+3. Reports `output_resume_checked=false` to indicate that static preflight did not open an existing prediction ledger; verify actual GPU VRAM usage and biological detection quality on a small pilot ROI next. Continue to [Synapse detection]({{ "/en/synful/" | relative_url }}), [Vesicle segmentation]({{ "/en/vesicle/" | relative_url }}), or [Mitochondrial segmentation]({{ "/en/mito/" | relative_url }}).

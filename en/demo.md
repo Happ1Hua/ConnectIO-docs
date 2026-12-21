@@ -28,7 +28,7 @@ To check the formulas, ask the client to run the evaluation demo and compare the
 
 ## Call the tool and inspect the report
 
-Use the separate `demo` tool. The 52 operations available through `process` are unchanged. Passing `{}` checks readiness for `basic`. A `ready` response leaves the workspace unchanged. To run it, pass
+Use the separate `demo` tool. The 53 operations available through `process` are unchanged. Passing `{}` checks readiness for `basic`. A `ready` response leaves the workspace unchanged. To run it, pass
 
 ```json
 {"preset":"basic","output":"first-run","execute":true}

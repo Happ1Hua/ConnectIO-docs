@@ -5,59 +5,70 @@ lang: en
 permalink: /en/slurm/
 ---
 
-# Run locally or submit to Slurm
+# Workstation and Slurm Cluster Execution
 
-On a workstation set `export CONNECTIO_EXECUTION_BACKEND=local`. A local function runs synchronously using the current interpreter and returns its result. On a cluster, the default backend submits an `sbatch` job when called outside an allocation. Inside an allocation the work runs there. A failed submission reports the error.
+ConnectIO's CLI tools and Python compute APIs share a unified execution layer: on a **cluster**, functions default to `backend="slurm"` (submitting an `sbatch` job when called from a login host, running directly inside an active allocation, and surfacing scheduler errors immediately rather than silently falling back to the login node); on a **workstation**, setting `export CONNECTIO_EXECUTION_BACKEND=local` executes all compute functions synchronously in the current Python interpreter.
 
-Override the choice for one command with `--backend local` or `--backend slurm`, or in Python with `backend="local"` or `backend="slurm"`. Existing `--no-slurm` and `slurm=False` calls select local execution. See [job monitoring]({{ "/en/gui/" | relative_url }}).
+You can also override the backend per call via `--backend local` / `--backend slurm` on the CLI or `backend="local"` / `backend="slurm"` in Python (legacy `--no-slurm` and `slurm=False` remain supported). Track submitted cluster jobs in the [Job monitor]({{ "/en/gui/" | relative_url }}).
 
-## Request resources
+## 1. Site Partitions, Conda Environments, and Per-Job Overrides
 
-These are the command-line defaults shipped with ConnectIO. Set site values before submitting.
+ConnectIO ships with reference CLI resource defaults; override them for your cluster via environment variables or per-call options before submitting jobs:
 
-| Setting | CPU default | GPU default |
-|---|---|---|
-| Partition | `C64M512G` | `GPUA800` |
-| CPUs | 8 | 7 |
-| Memory | 60G | partition allocation |
-| GPUs | none | 1 |
-| Conda | `data_format_convert` | `lsd_pytorch` |
-| Time | 24 hours | 24 hours |
+| Resource Setting | CPU Default | GPU Default | Site Environment Variable |
+|---|---|---|---|
+| Queue / Partition (`partition`) | `C64M512G` | `GPUA800` | `CONNECTIO_CPU_PARTITION`, `CONNECTIO_GPU_PARTITION` |
+| CPU cores | `8` | `7` | Override via `slurm_options` / `--slurm-options` |
+| Host RAM | `60G` | Partition default | Override via `slurm_options` / `--slurm-options` |
+| GPUs | none | `1` | Override via `slurm_options` / `--slurm-options` |
+| Default Conda environment | `data_format_convert` | `lsd_pytorch` | `CONNECTIO_CONVERSION_ENV`, `CONNECTIO_SEGMENTATION_ENV` (fallbacks: `CONNECTIO_CPU_ENV`, `CONNECTIO_GPU_ENV`) |
+| Walltime (`time`) | `24:00:00` | `24:00:00` | Override via `slurm_options` / `--slurm-options` |
 
-Set `CONNECTIO_CPU_PARTITION` and `CONNECTIO_GPU_PARTITION` for queue names. `CONNECTIO_CONDA_SH` sets the activation script. `CONNECTIO_CONVERSION_ENV` and `CONNECTIO_SEGMENTATION_ENV` select software environments (`CONNECTIO_CPU_ENV` and `CONNECTIO_GPU_ENV` are fallback names). For a single job, pass `slurm_options` in Python or `--slurm-options` with a JSON object at the CLI.
+Set `CONNECTIO_CONDA_SH` if `conda.sh` lives in a non-standard location. To customize walltime, memory, or working paths for an individual job, pass a `slurm_options` dictionary in Python or `--slurm-options '{"time":"04:00:00","mem":"60G"}'` on the CLI:
 
 ```python
 from connectio.conversion import tiff_stack_to_zarr
 
 job = tiff_stack_to_zarr(
-    "aligned", "raw.zarr", dataset_name="volumes/raw", resolution=(8, 8, 8),
+    "aligned", "raw.zarr", dataset_name="volumes/raw", resolution=(8, 8, 30),
     backend="slurm", slurm_options={"time": "04:00:00", "mem": "60G"},
 )
 print(job.job_id, job.directory)
 ```
 
-`partition`, `account`, `qos`, `time`, `mem` and `gpus` become scheduler options. Alternative requests such as `mem_per_cpu`, `gpus_per_node` and `cpus_per_gpu` replace conflicting defaults. Use `job_dir` for logs, `cwd` for the working directory and `conda_env` or `python_executable` for a specific runtime. Paths must be accessible from the compute node.
+Keys such as `partition`, `account`, `qos`, `time`, `mem`, and `gpus` translate directly into scheduler flags, while alternative resource specs (`mem_per_cpu`, `gpus_per_node`, `cpus_per_gpu`) automatically replace conflicting defaults. Use `job_dir` to relocate job logs, `cwd` to set the execution directory, and `conda_env` or `python_executable` to pin a specific interpreter—ensuring every referenced path is mounted on the compute nodes.
 
-## Find a result or diagnose a failure
+*Constrained MCP note*: When running `connectio-mcp`, jobs default to bounded local CPU execution unless the server administrator explicitly passes `--allow-slurm` (and `--allow-gpu` for CUDA tasks), which submits jobs with fixed safety walltimes and memory budgets; developers can run `connectio-run --catalog` to inspect available interpreters, package versions, and operation schemas.
 
-`job.status()` queries the job. `job.result(timeout=3600)` waits for a return value or raises the worker's error. A timeout leaves the job running. `job.cancel()` invokes `scancel`. A converter that returns `None` writes its output to the path in your call.
+## 2. Collect Results and Diagnose Job Failures
 
-Open the printed job directory and inspect `stderr.log`, `stdout.log` and `status.json`. Submission errors are recorded in `submission_error.json`. A segmentation stage also records `<run_dir>/<stage>/status.json`. Payloads and results are pickles for use with trusted code. Pass large arrays by shared path.
+A submitted Python call returns a `SlurmJob` handle supporting three lifecycle methods:
+- `job.status()`: Non-blocking dictionary snapshot of the job's scheduler state;
+- `job.result(timeout=3600)`: Blocks until completion and returns the function's return value (or re-raises the remote exception; timing out stops waiting locally without cancelling the Slurm job);
+- `job.cancel()`: Cancels the job via `scancel` (converters that return `None` publish data directly to the output path in your call).
 
-## Configure Funke workers
+To diagnose a failure, open the printed `job.directory` and inspect `stderr.log`, `stdout.log`, and `status.json` (`sbatch` rejections write `submission_error.json`, and neuron segmentation stages additionally record `<run_dir>/<stage>/status.json`). Because arguments and return values are serialized with `pickle` for trusted code paths, always pass large voxel arrays by shared filesystem path rather than in-memory NumPy objects.
 
-The fragment and agglomeration stages use the legacy packages listed in `requirements-segmentation.txt`. Use `_connectio.worker_backend="local"` to keep the workers within an allocation and `num_workers` to set concurrency. For automatic loopback MongoDB, place `mongod` on PATH or set `CONNECTIO_MONGOD`. The config's `_connectio.mongod` overrides both.
+## 3. Configure Funke Blockwise Workers and MongoDB
 
-Distributed workers require an authenticated external database reachable from the nodes (`_connectio.mongodb_uri` or `CONNECTIO_MONGODB_URI`). Use `queue` and `_connectio.worker_slurm_options` for worker allocations. Keep the same `db_name` and persistent state across dependent stages. Worker logs are in `.extract_fragments_blockwise/` and `.agglomerate_blockwise/`.
+The `over-segmentation` and `agglomeration` stages rely on the Daisy/Funke packages in `requirements-segmentation.txt` plus MongoDB to coordinate blockwise workers across two operating modes:
 
-## Connect a viewer
+- **Single-allocation loopback MongoDB (automatic local workers)**: When no external MongoDB URI is configured, the stage runner automatically launches a private loopback `mongod` inside the allocation (discovering `mongod` from `_connectio.mongod`, `CONNECTIO_MONGOD`, or `PATH`) and **defaults `_connectio.worker_backend` to `"local"`**, using `num_workers` to control multiprocessing concurrency within that job.
+- **Multi-node distributed Slurm workers**: Spawning separate Slurm worker jobs across nodes requires an authenticated external MongoDB reachable from compute nodes (`_connectio.mongodb_uri` or `CONNECTIO_MONGODB_URI`—keep credentials out of shared JSON files), paired with `queue` and `_connectio.worker_slurm_options` for worker resource sizing. Reuse the same `db_name` and persistent directory across dependent stages; per-worker logs are written under `.extract_fragments_blockwise/` and `.agglomerate_blockwise/`.
 
-The connection record includes `LOCAL_URL` and an SSH tunnel command. Some installed launchers print a single `LOCAL_TUNNEL` in the viewer job's stdout. Run that command locally and check the job ID when ending the session. For versions with the interactive launcher:
+## 4. Connect to Interactive Neuroglancer Viewers
 
-`connectio-view --backend local --viewer-type zarr --zarr-path /data/raw.zarr --datasets volumes/raw` starts a viewer from the installed package. In Slurm mode it follows logs and prints connection links directly in the terminal; `--login-host` and `--local-port` enable SSH tunnel instructions. On Windows copy `LOCAL_TUNNEL` (`ssh -F NUL -N ...`); on Linux/macOS copy `LOCAL_TUNNEL_POSIX` (`ssh -F /dev/null -N ...`). Both ignore extra forwarding rules in SSH configuration. Press Ctrl+C in the local SSH terminal to close the tunnel when finished. Press Ctrl+C in the Connectio terminal to cancel its viewer job. The launcher reports the job ID if Slurm status remains unavailable, so you can reconnect or cancel it later. `launch_neuroglancer(..., wait=False)` returns a `SlurmJob` for caller management. Low-level `view_*` functions still create local viewer objects directly.
+On a workstation, launch an interactive Neuroglancer session directly from the installed package without wrapper shell scripts:
 
-For HDF5, Precomputed and synapse overlays see the [viewer tutorial scripts]({{ "/en/modules/" | relative_url }}).
+```bash
+connectio-view --backend local --viewer-type zarr \
+  --zarr-path /data/raw.zarr --datasets volumes/raw
+```
+
+In Slurm mode (omitting `--backend local` from a login node), `connectio-view` (or Python `launch_neuroglancer`) submits a time-limited viewer job, tails its startup log, and prints ready-to-paste SSH tunnel commands (`--login-host` and `--local-port` customize local forwarding):
+1. **Open the local SSH tunnel**: On Linux or macOS copy `LOCAL_TUNNEL_POSIX` (`ssh -F /dev/null -N ...`); on Windows copy `LOCAL_TUNNEL` (`ssh -F NUL -N ...`) so personal `~/.ssh/config` forwarding rules cannot collide, then open `LOCAL_URL` in your browser to stream chunks lazily on demand.
+2. **Close the session cleanly**: When finished reviewing, press `Ctrl+C` in your local SSH terminal to close the tunnel, then press `Ctrl+C` in the `connectio-view` terminal to cancel the compute-node job (if Slurm accounting is temporarily unreachable, the launcher prints the job ID so you can `scancel` it later; pass `launch_neuroglancer(..., wait=False)` in Python to manage the `SlurmJob` yourself, or call low-level `view_*` helpers directly for in-process viewers). Additional viewer scripts for HDF5, Precomputed, and synapse CSV overlays are listed in [Prepare a TIFF stack]({{ "/en/modules/" | relative_url }}).
 
 ## Reference notes
 
-- [ConnectIO local and Slurm execution](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-execution/)
+- [ConnectIO local and Slurm execution reference](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-execution/)

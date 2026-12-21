@@ -28,7 +28,7 @@ permalink: /zh/demo/
 
 ## 调用与结果
 
-`demo` 是独立的 MCP 工具。原有 `process` 的 52 个操作保持不变。直接调用工具时可先传入 `{}`，默认只预检 `basic`，返回 `ready` 时工作区不会新增结果。实际运行的参数示例为
+`demo` 是独立的 MCP 工具。原有 `process` 的 53 个操作保持不变。直接调用工具时可先传入 `{}`，默认只预检 `basic`，返回 `ready` 时工作区不会新增结果。实际运行的参数示例为
 
 ```json
 {"preset":"basic","output":"首次演示","execute":true}

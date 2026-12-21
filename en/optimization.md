@@ -5,22 +5,26 @@ lang: en
 permalink: /en/optimization/
 ---
 
-# When a job runs out of memory or stops halfway
+# Memory Budgeting and Crash Recovery
 
-First identify which step stopped. A smaller inference tile, fewer prefetched blocks and a larger evaluation scratch disk solve different problems. Keep the job log and config so you can compare the next run on the same region.
+When a large-volume job stops early, inspect `stderr.log` and `status.json` first to pinpoint **which step stopped and why**: host RAM exhaustion, GPU VRAM limits, full temporary scratch disks, and Slurm walltime expirations each have distinct remedies. Keep your original configuration and logs intact so you can benchmark any parameter change on the exact same pilot ROI.
 
-## Resume training from a checkpoint
+## 1. Resume Interrupted Training (`--resume`) vs. Weights Initialization (`--init-checkpoint`)
 
-LSD/ACRLSD and Synful training saves include optimizer state, RNG state, the next sample index and the training input/config identity. Synful also saves its mixed-precision scaler. Use `--resume` to continue that run. For exported weights or a historical checkpoint lacking this state, initialize in a fresh output directory:
+LSD/ACRLSD, Mito, and Synful training commands distinguish strictly between continuing an interrupted run and starting a new experiment:
+- **Exact continuation (`--resume`)**: Native periodic training saves capture optimizer momentum, RNG states, the next sample index, input/config signatures, and (for Synful) the mixed-precision `GradScaler`. Pass `--resume` against the unchanged raw volume, labels, masks, and split bounds to continue seamlessly from the saved step.
+- **Weights-only initialization (`--init-checkpoint`)**: When starting from distributed inference weights—or after modifying datasets, masks, or sampling rules—choose a **fresh output directory** and pass `--init-checkpoint` to load network parameters with fresh optimizer state:
 
 ```bash
 connectio-lsd-train lsd --config train.json --iterations 100 --init-checkpoint legacy.pt
 connectio-synful train --config synful.json --steps 100 --init-checkpoint legacy.pt
 ```
 
-Keep the raw, labels, masks and split geometry fixed during training. `deterministic: true` requests deterministic Torch operations. A change in hardware or software can still affect reproducibility.
+Setting `"deterministic": true` requests deterministic PyTorch kernels for debugging, though hardware, driver, or library changes can still introduce minor floating-point variations.
 
-## Keep resampling within host memory
+## 2. Keep Multi-Gigavoxel Resampling Within Host RAM
+
+Bound host memory during large-volume resampling by constraining the working buffer budget, output chunk geometry, and in-flight worker queue:
 
 ```python
 from connectio.processing import resample_zarr
@@ -32,19 +36,24 @@ job = resample_zarr(
 )
 ```
 
-`memory_mb` controls the estimated working buffers (default 256 MiB). `output_block_shape`, `num_workers` and `max_pending` control the size and number of blocks in flight. Leave headroom for codec caches and the interpreter. For labels, use `interpolation="nearest"` to preserve integer IDs, including uint64. The new dataset is written before publication. An interrupted replacement can be recovered from the journal on the next invocation.
+- **Buffer sizing & headroom**: `memory_mb` bounds estimated resampling working buffers (default `256 MiB`), working together with `output_block_shape`, `num_workers`, and `max_pending` to cap blocks in flight; leave extra Slurm RAM headroom for codec decompression caches and the Python runtime.
+- **Integer label fidelity & journaled publication**: Always set `interpolation="nearest"` when resampling segmentation labels (preserving exact integer IDs including sparse `uint64`). Replacement datasets are staged completely before atomic publication; if an interruption occurs mid-publication, `.resample-journal.json` guides safe recovery on the next invocation.
 
-## Evaluate large label volumes
+## 3. Provide Scratch Disk Space for Large-Volume Evaluation
+
+Evaluating VOI and Rand across billions of voxels can exhaust RAM if label-pair contingency tables stay purely in memory. `connectio-lsd-evaluate` streams blocks within `--memory-mb` and spills label-pair counts into an on-disk SQLite database:
 
 ```bash
 connectio-lsd-evaluate GT.zarr labels RESULT.zarr segmentation \
   --gt-axes xyz --seg-axes xyz --memory-mb 128 \
-  --temporary-dir /tmp --output evaluation.json
+  --temporary-dir /scratch/tmp --output evaluation.json
 ```
 
-Evaluation accumulates label-pair counts on a temporary filesystem. Point `--temporary-dir` to a volume with room for the SQLite counts. The output reports the effective block shape and memory budget. VOI and Rand use nonzero GT voxels. Labels must be nonnegative integers, with axes, spacing and origins on a common grid.
+Whenever `/tmp` on a compute node is small or backed by RAM (`tmpfs`), point `--temporary-dir` to a spacious scratch filesystem. The resulting `evaluation.json` records the effective block shape and memory budget alongside VOI and Rand metrics (computed over non-zero ground-truth voxels on co-aligned non-negative integer grids).
 
-## Tune blockwise inference
+## 4. Tune Blockwise GPU Inference Queues and Mixed Precision
+
+Set these pipeline keys at the top level of LSD/ACRLSD inference JSON files, or inside Synful's `inference` block:
 
 ```json
 {
@@ -57,13 +66,17 @@ Evaluation accumulates label-pair counts on a temporary filesystem. Point `--tem
 }
 ```
 
-Set these keys at the top level of LSD/ACRLSD inference JSON, or inside Synful's `inference` section. Under host memory pressure reduce prefetch and write queues: their limits count blocks or batches. Under GPU memory pressure start with `batch_size: 1` and a valid tile for the network. For several GPUs in one process use distinct visible devices such as `["cuda:0", "cuda:1"]`. The coordinator owns a single writer.
+- **Host RAM pressure**: Lower `prefetch_blocks` and `write_queue` first—each slot holds a full 3D block or batch in host memory.
+- **GPU VRAM pressure**: Keep `"batch_size": 1` and choose a smaller valid network input tile.
+- **Single-node multi-GPU inference**: Supply distinct visible devices in `devices` (e.g., `["cuda:0", "cuda:1"]`); a single coordinator process owns output writing so chunks never race.
+- **Profiling & CUDA AMP**: Enable timing reports (`--profile timing.json` in LSD or `inference.profile_file` in Synful; note that asynchronous read/compute/write durations overlap) and benchmark `"amp": true` (`"float16"` or `"bfloat16"`) into a separate output directory on the same ROI to verify that downstream merges and synapse extractions match full precision.
 
-To measure a change, compare processed blocks and elapsed time on the same ROI. `inference_performance` includes overlapping read/compute/write times. LSD accepts `--profile timing.json` and Synful accepts `inference.profile_file`. For CUDA mixed precision set `amp: true` and `amp_dtype` to `float16` or `bfloat16`. Compare predictions and instance merges against full precision in a separate output.
+## 5. Safe Resume Conditions for Partial Predictions
 
-## Recover a partial prediction
+To prevent silently mixing chunks from incompatible runs, LSD, Mito, and Synful bind every output directory to an **input revision signature, checkpoint hash, configuration digest, volume geometry, and completed-chunk manifest** (for example, Synful records probability and vector chunks in `prediction.sqlite`, tracking file metadata for directory Zarrs and size plus timestamps for HDF5 files).
 
-Synful records the raw dataset revision, checkpoint, config, geometry and the completed probability/vector chunks. Directory-backed Zarr revisions use file metadata. HDF5 also uses the file size and timestamps. Copying or editing the input can change its identity. Repeat the command against the original input to resume. If a completed chunk is missing or incompatible, keep the old result for inspection and start in a fresh output directory. See [migration notes]({{ "/en/audit/" | relative_url }}) for older completion records.
+- **To resume an unfinished run**: Re-issue the command against the untouched original input path with identical configuration; completed chunks are skipped automatically.
+- **If inputs were copied/edited or a chunk is corrupted**: Keep the old directory for inspection and launch the modified run into a brand-new output directory (see [Migration notes]({{ "/en/audit/" | relative_url }}) before resuming experiments created prior to `26.11.02`).
 
 ## Measure a bounded run
 

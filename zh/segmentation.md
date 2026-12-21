@@ -5,26 +5,32 @@ lang: zh
 permalink: /zh/segmentation/
 ---
 
-# LSD 训练与 WEBKNOSSOS 标签导出
+# LSD 模型训练与 WEBKNOSSOS 标签交付
 
-使用已有权重做预测，可直接按[从亲和图生成标签]({{ "/zh/lsd-guide/" | relative_url }})操作。本页说明训练所需的标注，以及最终标签的两种交付方式。
+如果你直接使用现有预训练权重做神经元分割，按上一章[从亲和图生成标签]({{ "/zh/lsd-guide/" | relative_url }})执行即可。本章面向两类进阶需求：一是当新样本的染色或分辨率与现有模型差异较大、需要用自有神经元标注微调或重训 LSD / ACRLSD 网络时如何准备训练数据；二是完成凝聚后，如何把结果交付到 WEBKNOSSOS 供实验人员在线切换合并阈值或缩放浏览。
 
-## 用神经元标注训练
+## 1. 准备神经元真值并训练 LSD / ACRLSD
 
-Spider 基线模型对应 8 × 8 × 8 nm FIB-SEM。转换后的权重使用 `activate_upsampling=true`，以保留原网络转置卷积后的激活。
+作为参考，Spider 基线权重在 `8 × 8 × 8 nm` 各向同性 FIB-SEM 数据上训练而成（从原始权重转换时开启了 `activate_upsampling=true`，以忠实保留转置卷积上采样后的激活层行为）：
 
-| 阶段 | checkpoint | 迭代 |
+| 训练阶段 | 配套权重文件名 | 训练迭代步数 |
 |---|---|---:|
-| LSD | `lsd_spider_8x8x8nm_fibsem_v1_450000.pt` | 450000 |
-| ACRLSD | `acrlsd_spider_8x8x8nm_fibsem_v1_230000.pt` | 230000 |
+| 第一阶段：局部形状描述子（LSD） | `lsd_spider_8x8x8nm_fibsem_v1_450000.pt` | 450,000 |
+| 第二阶段：自上下文亲和图（ACRLSD） | `acrlsd_spider_8x8x8nm_fibsem_v1_230000.pt` | 230,000 |
 
-准备 `volumes/raw`、整数神经元 ID 数组 `volumes/labels/neuron_ids` 和监督掩膜 `volumes/labels/labels_mask`。自定义数组名可在训练配置的 `datasets` 指定。采样前核对体素大小、轴序、单位和物理范围。训练与预测对 `uint8` 除以 255、对 `uint16` 除以 65535；浮点原图须为 [0, 1] 内的有限值，再统一映射到 [−1, 1]。
+**训练样本的数据集与数值要求**：
+1. **三组对齐数组**：每个训练样本容器内默认需包含三维灰度原图 `volumes/raw`、整数神经元实例标注 `volumes/labels/neuron_ids` 以及有效监督掩膜 `volumes/labels/labels_mask`（若采用其他路径如 WEBKNOSSOS 的 `color/1`、`segmentation/1`，可在训练 JSON 的 `datasets` 字段中显式映射）。开跑前务必确认三者的轴序、单位（nm）、体素间距及物理覆盖范围完全一致。
+2. **原图灰度标准化**：训练与推理采用完全一致的输入映射——`uint8` 自动除以 `255`、`uint16` 自动除以 `65535`，浮点原图则要求本身位于 `[0, 1]` 闭区间且不含 `NaN/Inf`，随后统一线性缩放到 `[-1, 1]`。
+3. **亲和图真值与掩膜边界语义**：在动态生成三方向亲和力真值时，只有相邻两个体素属于**同一个非零神经元 ID** 时才记为正边（`1`）；而某条边是否参与损失计算由两端体素的 `labels_mask` 决定，因此已标注实例与背景（`0`）交界处的跨膜边也能提供关键的负样本监督。如果你发现训出的亲和图把大片不同细胞连成一片，请优先检查训练数据中背景区域是否被误填成了同一个非零标签，或掩膜配置是否把边界负样本排除了——[digspider 实验记录]({{ "/zh/case-study/" | relative_url }})详细复盘过一次典型的此类事故。
 
-构造亲和图目标时，相邻两端属于同一非零实例才是正边。两端掩膜决定该边能否参与监督，边界上的零值也可以提供有效负样本。若预测大片连通，先看看训练样本里这些边的目标值和权重。[digspider 实验记录]({{ "/zh/case-study/" | relative_url }})给出了实际例子。训练用 `connectio-lsd-train`，初始化与续训的区别见[内存与续跑]({{ "/zh/optimization/" | relative_url }})。
+准备好配置后，通过 `connectio-lsd-train`（或分阶段入口 `connectio-train-lsd` / `connectio-train-acrlsd`）启动训练；使用已有权重做迁移初始化与中断后精确恢复优化器状态的差别，请参见[内存与续跑]({{ "/zh/optimization/" | relative_url }})。
 
-## 导出单个阈值，或在查看器中切换阈值
+## 2. 导出单阈值标签或 WEBKNOSSOS 多阈值聚合体
 
-最终阶段配置使用 `output_type="segmentation"` 时，按一个 `threshold` 写实例标签。如果要在 WEBKNOSSOS 比较多个阈值，选 `output_type="agglomerate"`，设置 `thresholds` 或 `thresholds_minmax` 与 `thresholds_step` 的组合，并填写 `agglomerate_file`、`out_file` 和 `out_dataset`。保留对应的 LUT 和图数据库。每份映射都引用随它生成的连续 ID 基础片段层。
+在 `06_segmentation` 最终导出阶段，你可以根据下游校对方式在两种输出模式间选择：
+
+- **固定单一阈值的扁平标签（`output_type="segmentation"`）**：选定一个最终 `threshold`，直接写出静态的三维整数标签数组，适合定量统计或与突触结果做空间关联。
+- **可在 WEBKNOSSOS 中实时切换阈值的动态聚合视图（`output_type="agglomerate"`）**：当人工校对人员希望在浏览器里随时调高或调低合并强度时，可在配置中通过 `thresholds` 列表（或 `thresholds_minmax` + `thresholds_step`）一次指定多组阈值，并填好 `agglomerate_file`、`out_file` 与 `out_dataset`（请同时保留底层的 LUT 与 MongoDB 图数据库）。导出器会生成一份连续编号的基础超体素层（`segmentation/1/`），以及多份只记录超体素合并关系的轻量级聚合视图（`agglomerates/`）：
 
 ```text
 webknossos_dataset/
@@ -32,27 +38,29 @@ webknossos_dataset/
 ├── zarr.json
 └── segmentation/
     ├── zarr.json
-    ├── 1/                         # 全局体素坐标下的 dense fragments，Zarr3
+    ├── 1/                         # 倍率 1 下的稠密基础片段层（Zarr3）
     └── agglomerates/
-        ├── agglomerate_view_000/
+        ├── agglomerate_view_000/  # 对应不同合并阈值的动态映射表
         ├── agglomerate_view_002/
         └── ...
 ```
 
-将 `webknossos_dataset_path` 指向的完整目录交给 datastore。如果已有原图数据集，则复制生成的 `segmentation/`，把标签层条目追加到 `dataLayers`，保留原图层和原比例尺。找一个明确的结构核对两层的空间位置。
+**接入 WEBKNOSSOS 数据仓库的两种方式**：
+- 如果是全新数据集，直接把 `webknossos_dataset_path` 生成的整个目录放入 WEBKNOSSOS datastore 即可；
+- 如果 WEBKNOSSOS 中已经有对应的原图（`color`）数据集，只需将生成的 `segmentation/` 目录拷入该数据集根目录，并把 `segmentation` 图层描述条目追加到原有的 `datasource-properties.json` 的 `dataLayers` 数组中（切勿改动原有的 `color` 图层和全局 `scale`），最后在界面中挑一处特征明显的胞体或树突核对两层是否精确重合。
 
-## 缩小时仍能查看标签
+## 3. 生成多分辨率金字塔以便大视野缩放浏览
 
-先把示例中的数据集路径和图层名换成实际值，再运行：
+仅导出倍率 `1` 的标签层时，在 WEBKNOSSOS 中缩小视野（Zoom out）将无法加载低倍率概览。请复制 `07_webknossos_downsample.example.json`，把其中的数据集路径和图层名改成实际值后运行降采样阶段：
 
 ```bash
 connectio-segmentation-stage webknossos-downsample \
   connectio/segmentation/configs/stages/07_webknossos_downsample.example.json
 ```
 
-该阶段调用 WEBKNOSSOS 的降采样工具，最粗倍率可与原图匹配。若界面显示 “Not imported yet”，先到 datastore 挂载环境检查运行账号是否能进入数据目录、读取 `datasource-properties.json`、元数据和数据块，再触发磁盘扫描并查看导入日志。
+该阶段会调用运行环境中的官方 `webknossos` CLI 为标签层补齐多级最近邻降采样金字塔（最粗倍率建议设为与原图 `color` 层一致）。如果导入后 WEBKNOSSOS 网页提示 **“Not imported yet”**，通常不是数组损坏，而是挂载权限或目录扫描未触发：请先到运行 WEBKNOSSOS 容器/服务的账号下确认其对数据集目录、`datasource-properties.json`、`zarr.json` 及各倍率子块均具备读取与进入目录权限，随后在管理后台触发一次磁盘扫描并查看导入日志。
 
 ## 技术资料
 
-- [ConnectIO segmentation](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-segmentation/)
-- [Spider model assets](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-segmentation-models-spider/)
+- [ConnectIO segmentation 模块参考](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-segmentation/)
+- [Spider 预训练模型资产说明](https://happ1hua.github.io/ConnectIO-docs/reference/connectio-segmentation-models-spider/)

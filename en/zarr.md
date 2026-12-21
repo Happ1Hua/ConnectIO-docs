@@ -5,35 +5,42 @@ lang: en
 permalink: /en/zarr/
 ---
 
-# Choose a Zarr format and locate the array
+# Zarr Formats and Physical Coordinate Conventions
 
-ConnectIO detects local directory-backed Zarr2 and Zarr3 on read. It reads v2 with `zarr<3` and v3 with TensorStore. For a new output, the default depends on the entry point.
+ConnectIO reads and writes both **Zarr v2** (via native `zarr<3`) and **Zarr v3** (via `tensorstore>=0.1.69`) through its internal `connectio.zarr_io` facade without monkey-patching third-party `zarr` imports. Existing directory stores are auto-detected on read from `.zarray`/`.zgroup` or `zarr.json`; you only choose a format when creating a new store.
 
-| Operation | New output |
-| --- | --- |
-| Python conversion or crop | Zarr2 by default. Pass `zarr_format=3` for v3. |
-| Conversion/crop tutorial | Zarr3 by default. Set `--zarr-format 2` in the tutorial. |
-| Rotation or resampling inside a store | Inherits the store format |
-| WEBKNOSSOS layer export | Zarr3 plus the dataset metadata required by WEBKNOSSOS |
+## 1. Default Zarr Format by Entry Point
+
+| Entry Point | Default Format for New Outputs | How to Override |
+| --- | --- | --- |
+| Direct Python conversion or `crop_zarr` calls | **Zarr v2** (preserves backward compatibility) | Pass `zarr_format=3` or set `CONNECTIO_ZARR_FORMAT=3` |
+| `tutorials/` CLI scripts, GUI tasks, and MCP converters | **Zarr v3** | Pass `--zarr-format 2` on the CLI or `zarr_format=2` in parameters |
+| In-container rotation or resampling | Inherits the enclosing container's format | Write to a new top-level `.zarr` directory if changing formats |
+| WEBKNOSSOS dataset export (`zarr2_to_zarr3`) | **Zarr v3** (with `datasource-properties.json`) | Use `zarr_to_wkw` when legacy WKW format is required |
 
 ```python
 from connectio.conversion import tiff_stack_to_zarr
 
-tiff_stack_to_zarr("aligned", "new.zarr", zarr_format=3, backend="local")
+tiff_stack_to_zarr("aligned", "new.zarr", resolution=(8, 8, 30), zarr_format=3, backend="local")
 ```
 
-For model or Funke stage JSON set `"zarr_format": 3`. `CONNECTIO_ZARR_FORMAT` supplies a process default. An explicit format must agree with an existing store. Choose a new directory to change format. The v3 writer supports fixed-width numeric/boolean arrays and Blosc, zstd and gzip compression. Use a compatible numeric representation before exporting object or variable-length data.
+Model and Funke stage JSON files also accept `"zarr_format": 3`. Note that **v2 and v3 arrays cannot be mixed inside the same Zarr root container**: passing an explicit `zarr_format` that disagrees with an existing container raises an immediate error. The Zarr v3 writer supports fixed-width numeric and boolean voxel arrays with `Blosc`, `zstd`, or `gzip` compression; store variable-length strings or structured metadata in array `attrs` or companion JSON files.
 
-## Find a layer and its origin
+## 2. Locating Layers, Bounding Boxes, and Physical Origins
 
-A plain array such as `volumes/raw` has the axes and physical metadata recorded on that array. In a WEBKNOSSOS dataset choose a layer and magnification, for example `color/1` or `segmentation/4`. A bare layer name selects its finest available magnitude. The reader uses the bounding box to remove global padding, converts scale to nm and follows `dimension_names` or `axisOrder`. Coarser magnifications round the bounding box outwards to the voxel grid.
+- **Standard Zarr arrays (e.g., `volumes/raw`)**: Spatial `axes`, `resolution` (`nm/voxel`), and physical `offset` (`nm`) live directly in the array's attributes (and `dimension_names` in Zarr v3). Array index `(0, 0, 0)` marks the corner of the stored subvolume, and `offset` records where that corner sits in specimen nanometer coordinates.
+- **WEBKNOSSOS Zarr3 datasets**: Address a specific layer and magnification as `color/1` or `segmentation/4`, or pass a bare layer name (`color`) to open its finest available magnification automatically. `zarr_io` uses the bounding box in `datasource-properties.json` to trim global zero-padding, converts scale metadata to nanometers, and orders dimensions according to `dimension_names` or `axisOrder` (rounding coarser magnification bounds outward to the voxel grid).
 
-Index zero in this logical array is the start of its region. The physical `offset` locates that voxel in the specimen. Crop ranges use **XYZ voxel indices** relative to this region unless you supply a crop offset. For registered layers, give rotation or resampling a distinct output array. For a model with a different required spacing, resample deliberately.
+Keep two rules in mind when chaining operations on any dataset:
+1. **Crop bounds are local voxel indices**: `crop_bbox_xyz` indexes relative to index zero of the opened array (unless you explicitly pass a voxel-level crop `offset`), and writes the updated specimen nanometer `offset` onto the cropped output.
+2. **Never overwrite a registered layer in place**: Always provide a fresh `output_dataset_name` when rotating or resampling inside an existing store; when a deep-learning checkpoint requires a different nanometer spacing than your acquisition grid, resample deliberately into a new array rather than editing `attrs["resolution"]`.
 
-## Use model and annotation coordinates
+## 3. Aligning Coordinates Across LSD, Mito, and Synful
 
-- LSD training can map `datasets.raw`, `datasets.labels` and `datasets.mask` to `color/1`, `segmentation/1` and a supervision mask. Verify all three cover the same physical region.
-- Mito reads declared XYZ or ZYX and restores native labels to the original axes. Plain Synful arrays and training annotations use ZYX nm. WEBKNOSSOS inputs can be exposed to Synful as a bounded ZYX view.
-- Read coordinate column names when importing CSV. Synful's pre/post columns name each physical axis. WEBKNOSSOS NML nodes use XYZ voxels at magnification 1. See [synapse export]({{ "/en/synful/" | relative_url }}) for origin and axis mapping.
+Because ConnectIO integrates models trained under different axis conventions, it enforces explicit geometry checks at module boundaries:
 
-Dual-format regression checks compare pixels, labels, physical origins and recovery. The tutorial checks also cover explicit format selection and appending to existing stores. [Zarr test record]({{ "/validation/zarr3-26.10.28.json" | relative_url }}) · [Tutorial format checks]({{ "/validation/tutorial-formats-26.11.05.json" | relative_url }})
+- **LSD / ACRLSD neuron segmentation & training**: Spider inference presets expect `XYZ` volumes at `8×8×8 nm`. During custom training, `datasets.raw`, `datasets.labels`, and `datasets.mask` can point either to plain Zarr paths or directly to WEBKNOSSOS layers such as `color/1` and `segmentation/1`—verify beforehand that all three arrays cover the exact same physical region.
+- **Mitochondrial instance segmentation (`connectio-mito`)**: Reads `uint8` inputs declared as either `XYZ` or `ZYX` in nanometers, resamples and segments internally on the `ZYX` model grid, and restores final instance IDs back to the exact native input axes, shape, `resolution`, and `offset` at `native.zarr/volumes/mitochondria`.
+- **Synful synapse detection & CSV/NML exports**: Native `connectio-synful` CLI commands expect `ZYX` arrays calibrated in nanometers (WEBKNOSSOS volumes can be exposed via `zarr_io.as_axes(..., "zyx")`, and the MCP `synful` adapter stages a calibrated `ZYX` copy automatically when given an `XYZ` input). When reading exported detections, note the coordinate convention of each format: **CSV tables (`03.synapses.csv`)** name each physical nanometer axis explicitly (`pre_z_nm` … `post_x_nm`), whereas **WEBKNOSSOS NML skeletons (`06.synapses.nml`)** store integer `XYZ` voxel coordinates at magnification `1` (see [Synapse detection]({{ "/en/synful/" | relative_url }}) for origin and axis mapping).
+
+Dual-format regression suites verify pixel identity, label preservation, physical origin propagation, and crash recovery across Zarr v2 and Zarr v3; see the [Zarr dual-format test record]({{ "/validation/zarr3-26.10.28.json" | relative_url }}) and [Tutorial format verification]({{ "/validation/tutorial-formats-26.11.05.json" | relative_url }}).
