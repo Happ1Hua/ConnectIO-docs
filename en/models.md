@@ -12,6 +12,8 @@ Running pre-trained inference requires only **a calibrated 3D raw volume** and *
 ## Copyright and access
 {: #copyright}
 
+Vesicle segmentation retains the [MIT notices](https://github.com/Happ1Hua/ConnectIO/blob/main/connectio/vesicle_segmentation/vesicle_pytorch/LICENSE) for [VesiclePy](https://github.com/PytorchConnectomics/VesiclePy) and [PyTorch Connectomics](https://github.com/PytorchConnectomics/pytorch_connectomics/tree/8f242a5a363c797e7dc63c07215518c1f01182fc). The six external vesicle files, including the random forest, require separate authorization for redistribution. See [vesicle settings and storage]({{ "/en/vesicle/" | relative_url }}).
+
 Copyright © 2026 ConnectIO contributors. Original ConnectIO software is licensed under the [MIT license](https://github.com/Happ1Hua/ConnectIO/blob/main/LICENSE). Third-party components retain their own copyright notices and terms. See [third-party notices](https://github.com/Happ1Hua/ConnectIO/blob/main/THIRD_PARTY_NOTICES.md) for the [LSD](https://github.com/funkelab/lsd), [Synful](https://github.com/funkelab/synful), PyTorch Connectomics, mAP_3Dvolume and COCO attributions.
 
 Users with access may download and use [ConnectIO-LSD](https://huggingface.co/happyhua1/ConnectIO-LSD) (LSD and ACRLSD) and [ConnectIO-Synful](https://huggingface.co/happyhua1/ConnectIO-Synful) under the applicable permissions and model terms. Sign in with an authorized account and use the pinned revisions and checksums below. If a repository is unavailable to your account, contact the repository owner for access.

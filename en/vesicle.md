@@ -47,6 +47,28 @@ Under the default Slurm backend, `run-config`, `run`, and `tile` request a GPU a
 | `direct2` | `direct2.pt` | Reproduces the legacy whole-volume single-network baseline without random-forest reranking. |
 | `s01` | `step40.pt` + `ranker.joblib` | Prioritizes recall (`rf_s01=0.30`), with higher false positives than `g01`. |
 
+### Precision, batching and storage
+
+Use `--large-precision tf32` or `--small-batch 4` on `run-config` for a one-run override. The effective settings are saved in `settings.json` in the output directory. The input configuration stays unchanged. From the ConnectIO source tree, run `python tools/verify_vesicle_parity.py reference_dir candidate_dir` to check global HDF5 arrays and CSV files byte for byte, plus instance counts. The comparison ignores storage layout and plan IDs.
+
+For a reproducible comparison, keep the same device, software versions, cuDNN policy, weights and batch sizes. The model, window stride, four large-vesicle views and instance filters are unchanged. In a generated `vesicle.json`, edit the following fields under `settings`. A standalone HDF5 settings file uses `large` and `small` at the top level.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `large.precision` | `"inherit"` | Keep the current PyTorch cuDNN policy. `"fp32"` disables TF32 for cuDNN convolutions. `"tf32"` allows TF32 on compatible GPUs. Older settings without this key inherit the existing policy. |
+| `large.batch` | `24` | Number of windows per batch. All four views remain enabled by default. |
+| `small.batch` | `1` | G01 uses Step40 and Direct2. Try `4` if GPU memory permits. CUDA uses FP16 autocast. Blending and saved small predictions use FP32. |
+
+To test throughput, copy the configuration, choose a fresh `output_dir` and change one setting at a time. Changing precision or batch size can change voxel values, labels and instance counts. Compare `final.h5` labels and CSV decisions against a reference ROI before adopting the changes. Explicit cuDNN overrides apply process-wide while predicting. Use separate processes for concurrent policies.
+
+`run` and `run-config` reuse the networks across tiles. They write each core directly to a temporary HDF5 file and publish `merged.h5` after all cores succeed. No intermediate tile files are retained. For per-tile recovery use the staged commands below. Small float32 predictions use uncompressed chunks (G01 uses 32 bytes per voxel before edge padding and metadata). Large uint8 predictions and labels retain lossless compression.
+
+On a 96 × 192 × 192 (ZYX) E1Sp5D3 crop, the default workflow matched the previous revision (74a20f3) byte for byte on a single A800 with cuDNN TF32 disabled in both runs. G01 batch 4 matched all small-vesicle arrays on this crop. Enabling TF32 changed 212 large-vesicle foreground voxels despite the same instance count. Keep the original precision and batch sizes for exact comparisons.
+
+### Software and checkpoint permissions
+
+The module adapts [VesiclePy](https://github.com/PytorchConnectomics/VesiclePy) and [PyTorch Connectomics](https://github.com/PytorchConnectomics/pytorch_connectomics/tree/8f242a5a363c797e7dc63c07215518c1f01182fc). Keep the [MIT notices](https://github.com/Happ1Hua/ConnectIO/blob/main/connectio/vesicle_segmentation/vesicle_pytorch/LICENSE) with redistributed code. See the [VesiclePy paper](https://doi.org/10.1371/journal.pcbi.1013499) for the upstream method. Obtain the six model files under their own terms. Checksums verify identity only.
+
 ## 3. Stage-by-Stage HDF5 & Slurm Array Execution for Large Volumes
 
 For large volumes, run tiled GPU inference per tile and merge cores into a global volume before instance segmentation so vesicles crossing tile borders are never split or double-counted:
@@ -98,7 +120,7 @@ Preflight (`execute=false`) checks `8 × 8 × 8 nm` calibration, `uint8` dtype, 
 ## Design choice · Merge predictions before global instance labeling
 {: #design-choice}
 
-Each tiled inference pass writes only the non-overlapping core after weighted sliding-window blending inside a padded halo, and `merge` stitches those probability/logit cores into one global volume before any watershed or center voting runs. **Never concatenate per-tile instance IDs**: vesicles straddling tile boundaries would be assigned separate IDs or dropped by minimum-volume filters. Similarly, when running both classes on the same volume, pass the finished large-vesicle labels into the small-vesicle pass so whole-instance overlap veto (`> 30%` intersection) precedes background-adaptive shell trimming and final screening.
+Each tiled inference pass writes only the non-overlapping core after weighted sliding-window blending inside a padded halo, and the staged `merge` command stitches those probability/logit cores into one global volume before any watershed or center voting runs. **Never concatenate per-tile instance IDs**: vesicles straddling tile boundaries would be assigned separate IDs or dropped by minimum-volume filters. Similarly, when running both classes on the same volume, pass the finished large-vesicle labels into the small-vesicle pass so whole-instance overlap veto (`> 30%` intersection) precedes background-adaptive shell trimming and final screening.
 
 ## Reference notes
 

@@ -47,6 +47,28 @@ connectio-vesicle run-config --config runs/vesicle/vesicle.json --mode both --pr
 | `direct2` | `direct2.pt` | 复现旧全图单网络基线方法，不启用 51 维随机森林重排序。 |
 | `s01` | `step40.pt` + `ranker.joblib` | 优先追求召回率（`rf_s01=0.30`），误报高于 `g01`。 |
 
+### 精度、批量与存储
+
+可在 `run-config` 上单独加 `--large-precision tf32` 或 `--small-batch 4`，覆盖本次运行的对应设置。实际配置保存在输出目录的 `settings.json`，原配置文件保持不变。在 ConnectIO 源码根目录运行 `python tools/verify_vesicle_parity.py 原版目录 新版目录`，可逐字节核对全局 HDF5 数组和 CSV，并检查实例数。工具忽略存储布局和计划 ID。
+
+复现旧结果时，请保持设备、软件版本、cuDNN 设置、权重和批量一致。模型、滑窗步长、大囊泡四视图和实例筛选策略均保持不变。下表中的字段位于 `vesicle.json` 的 `settings` 内。单独供 HDF5 命令使用的配置文件则以 `large` 和 `small` 为顶层字段。
+
+| 配置项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `large.precision` | `"inherit"` | 沿用 PyTorch 的 cuDNN 设置。`"fp32"` 禁用 cuDNN 卷积的 TF32，`"tf32"` 允许兼容 GPU 使用 TF32。旧配置缺少该字段时沿用原设置。 |
+| `large.batch` | `24` | 每批空间窗口数，默认仍计算四种视图。 |
+| `small.batch` | `1` | G01 依次使用 Step40 和 Direct2。显存充足时可测试 `4`。CUDA 采用 FP16 自动混合精度，融合和小囊泡预测场仍用 FP32。 |
+
+测试提速时复制一份配置，指定新的 `output_dir`，每次只改一项。精度或批量变化可能改变体素值、实例标签和数量。先在同一代表性区域逐体素核对 `final.h5` 标签并比较 CSV 判定。显式切换 cuDNN 策略在预测期间影响整个进程，并发使用不同策略时请分进程运行。
+
+`run` 和 `run-config` 在分块间复用模型，将每块核心直接写入临时 HDF5，全部成功后生成 `merged.h5`，不保留单块文件。需要按块恢复时请使用下方分阶段命令。小囊泡预测场使用无压缩 float32 分块，G01 每体素占 32 字节，另需预留边缘填充和元数据空间。大囊泡 uint8 预测和标签继续无损压缩。
+
+在同一张 A800 上，使用 E1Sp5D3 的 96 × 192 × 192（ZYX）区域，新旧版本均关闭 cuDNN TF32 时，默认流程与旧版（74a20f3）的分割结果逐字节一致。该样本中 G01 批量增至 4 后小囊泡数组保持一致。启用 TF32 后大囊泡总数不变，但有 212 个体素的前景归属改变。严格复现时请沿用原精度和批量。
+
+### 软件与模型授权
+
+模块改编自 [VesiclePy](https://github.com/PytorchConnectomics/VesiclePy) 和 [PyTorch Connectomics](https://github.com/PytorchConnectomics/pytorch_connectomics/tree/8f242a5a363c797e7dc63c07215518c1f01182fc)。再分发代码时请保留[模块内的 MIT 版权和许可声明](https://github.com/Happ1Hua/ConnectIO/blob/main/connectio/vesicle_segmentation/vesicle_pytorch/LICENSE)。上游方法见 [VesiclePy 论文](https://doi.org/10.1371/journal.pcbi.1013499)。六个外部模型文件须按各自条款取得授权，校验值仅用于核对文件身份。
+
 ## 3. 大体积分块 HDF5 与 Slurm 分阶段执行
 
 处理整图或大体积数据时，先按块在 GPU 上完成滑窗推理，再将核心区物理拼接为全局概率/logits 体积并执行全局实例分割，避免跨块囊泡被重复编号或截断：
@@ -98,7 +120,7 @@ connectio-vesicle finish runs/S --device cpu    # 依次执行 merge -> decode -
 ## 设计选择 · 为什么先全局合并预测，再执行实例分割与去重
 {: #design-choice}
 
-分块推理时每个块都带有仅用于提供上下文的 halo，但落盘时只保留互不重叠的核心区，并在 `merge` 阶段将核心概率或 logits 拼接回全局坐标。**切勿直接拼接各块独立生成的实例 ID**：跨越分块边界的囊泡会在邻块中被赋予不同 ID，或因残片过小被体积门槛误删。同样，当同时分割大小囊泡时，应先完成大囊泡二次分水岭，再把 `large/final.h5` 传入小囊泡流程，确保先执行整例重叠剔除（交集占比严格大于 `30%`），再做自适应背景灰度修边与最终体积/删除比例筛选。
+分块推理时每个块都带有仅用于提供上下文的 halo，但落盘时只保留互不重叠的核心区。分阶段执行时在 `merge` 阶段将核心概率或 logits 拼接回全局坐标。**切勿直接拼接各块独立生成的实例 ID**：跨越分块边界的囊泡会在邻块中被赋予不同 ID，或因残片过小被体积门槛误删。同样，当同时分割大小囊泡时，应先完成大囊泡二次分水岭，再把 `large/final.h5` 传入小囊泡流程，确保先执行整例重叠剔除（交集占比严格大于 `30%`），再做自适应背景灰度修边与最终体积/删除比例筛选。
 
 ## 技术资料
 

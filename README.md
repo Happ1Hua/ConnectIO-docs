@@ -7,3 +7,9 @@
 Edit the English and Chinese manuals here. Pushing to main builds the GitHub Pages site.
 
 [English manual](https://happ1hua.github.io/ConnectIO-docs/en/) · [中文手册](https://happ1hua.github.io/ConnectIO-docs/zh/) · [llms.txt](https://happ1hua.github.io/ConnectIO-docs/llms.txt) · [Skills.md](https://happ1hua.github.io/ConnectIO-docs/Skills.md)
+
+## Vesicle segmentation
+
+[English guide](en/vesicle.md) · [中文指南](zh/vesicle.md) · [Code licenses / 软件许可](https://github.com/Happ1Hua/ConnectIO/blob/main/connectio/vesicle_segmentation/vesicle_pytorch/LICENSE)
+
+The guides cover direct HDF5 output, resumable tile jobs and optional GPU tuning. The software licenses cover code only. 囊泡模型权重按单独授权管理，软件许可不授予权重再分发权。

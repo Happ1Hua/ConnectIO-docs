@@ -20,6 +20,10 @@ connectio-vesicle inspect --config runs/vesicle/vesicle.json --backend local
 
 External weights (`large.pt`, `hard.pt`, `hard_core.pt`, `direct2.pt`, `step40.pt`, `ranker.joblib`) are not bundled in ConnectIO Python distributions and are verified against `connectio/vesicle_segmentation/models/default/sha256.json`. Set `CONNECTIO_VESICLE_WEIGHTS_DIR` or pass `--weights-dir` / `--checkpoints`.
 
+Single-process runs write cores directly to `merged.h5`. Choose `plan` → `tile` → `finish` to keep resumable tile files. Precision and batch overrides can change labels. See the [module license](https://github.com/Happ1Hua/ConnectIO/blob/main/connectio/vesicle_segmentation/vesicle_pytorch/LICENSE) and [weight policy](https://github.com/Happ1Hua/ConnectIO/blob/main/MODEL_WEIGHTS.md).
+
+单进程运行直接写入全局预测场。如需按块恢复，请使用分阶段命令。调整精度或批量可能改变标签。再分发软件时须保留模块许可，模型文件需单独授权。
+
 - [English guide](https://happ1hua.github.io/ConnectIO-docs/en/vesicle/)
 - [中文指南](https://happ1hua.github.io/ConnectIO-docs/zh/vesicle/)
 - [English model guide](https://happ1hua.github.io/ConnectIO-docs/en/models/) · [中文模型说明](https://happ1hua.github.io/ConnectIO-docs/zh/models/)

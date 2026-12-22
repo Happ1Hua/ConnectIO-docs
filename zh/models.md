@@ -12,6 +12,8 @@ permalink: /zh/models/
 ## 版权与访问权限
 {: #copyright}
 
+囊泡模块保留了 [VesiclePy](https://github.com/PytorchConnectomics/VesiclePy) 和 [PyTorch Connectomics](https://github.com/PytorchConnectomics/pytorch_connectomics/tree/8f242a5a363c797e7dc63c07215518c1f01182fc) 的 [MIT 版权与许可声明](https://github.com/Happ1Hua/ConnectIO/blob/main/connectio/vesicle_segmentation/vesicle_pytorch/LICENSE)。六个外部文件（含随机森林）须单独确认再分发权限。详见[囊泡推理与存储设置]({{ "/zh/vesicle/" | relative_url }})。
+
 版权所有 © 2026 ConnectIO 贡献者。ConnectIO 自有代码采用 [MIT 许可证](https://github.com/Happ1Hua/ConnectIO/blob/main/LICENSE)。第三方组件保留各自的版权声明和许可条款。[第三方声明](https://github.com/Happ1Hua/ConnectIO/blob/main/THIRD_PARTY_NOTICES.md)列出了 [LSD](https://github.com/funkelab/lsd)、[Synful](https://github.com/funkelab/synful)、PyTorch Connectomics、mAP_3Dvolume 和 COCO 等来源。
 
 已获访问权限的用户可根据相应授权和模型条款，下载并使用 Hugging Face 上的 [ConnectIO-LSD](https://huggingface.co/happyhua1/ConnectIO-LSD)（含 LSD 和 ACRLSD）与 [ConnectIO-Synful](https://huggingface.co/happyhua1/ConnectIO-Synful) 权重。请用获授权的账号登录，按下文固定版本下载并核对文件哈希。若账号无法访问，请联系模型仓库所有者申请权限。
