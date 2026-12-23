@@ -7,7 +7,7 @@ permalink: /zh/vesicle/
 
 # 大小囊泡三维实例分割
 
-`connectio-vesicle` 面向 `8 nm` 等体素、单通道 `uint8` 电镜体数据，提供**大囊泡**与**小囊泡**两条三维实例分割流程。两条流程既可独立运行，也可串联运行让大囊泡结果自动参与小囊泡的跨类别重叠去重。所有外部权重在计算前都会逐一核对包内固化的 SHA-256 清单（`connectio/vesicle_segmentation/models/default/sha256.json`）。
+`connectio-vesicle` 面向 `8 nm` 等体素、单通道 `uint8` 电镜体数据，提供**大囊泡**与**小囊泡**两条三维实例分割流程。两条流程既可独立运行，也可串联运行让大囊泡结果自动参与小囊泡的跨类别重叠去重。所有外部权重在推理前都会逐一核对包内固化的 SHA-256 清单（`connectio/vesicle_segmentation/models/default/sha256.json`）。
 
 ## 1. 安装依赖并校验外部权重
 
@@ -116,6 +116,42 @@ connectio-vesicle finish runs/S --device cpu    # 依次执行 merge -> decode -
 ```
 
 预检（`execute=false`）会在写入任何文件前核验 `8 × 8 × 8 nm` 标定、`uint8` 数据类型、`2,097,152` 体素上限、最小窗口尺寸以及所需权重文件的 SHA-256 摘要。
+
+## 6. 分别定量评估大囊泡与小囊泡
+
+每份报告只评估一类囊泡。对联合分割结果执行两次评估，分别提供同类囊泡的完整人工实例标注。评估在 CPU 上只读访问已有标签，无需权重，每次写入新的输出目录。
+
+```bash
+connectio-vesicle evaluate --kind large --gt gt-large.h5 \
+  --prediction results/large/final.h5 --output eval-large --backend local
+connectio-vesicle evaluate --kind small --gt gt-small.h5 \
+  --prediction results/small/final.h5 --output eval-small --backend local
+```
+
+两份三维整数标签应覆盖同一块完整标注的 8 nm 区域。0 表示背景，每个正整数代表一个实例，两份标签的 ID 无需相同。
+
+- HDF5 默认读取 `label`，缺失元数据时按 ZYX、8 nm 和零偏移处理。轴序读取标签数据集的 `axis_order`。
+- 使用 Zarr 时传入 `--gt gt.zarr --prediction results/prediction.zarr`。根据 `--kind` 默认读取 `volumes/vesicles_large` 或 `volumes/vesicles_small`。Zarr 要求 `resolution=[8,8,8]`，单位为 nm，且需声明或指定轴序。缺少偏移时按零处理。
+- 可以通过 `--gt-dataset`、`--seg-dataset` 指定数据集，通过 `--gt-axes`、`--seg-axes` 指定轴序（`xyz` 或 `zyx`）。统一到 ZYX 后形状和偏移必须一致。
+
+每份 `metrics.json` 报告前景 **Dice、IoU** 和实例级**精确率、召回率、F1、TP、FP、FN**。前景指标计入背景上的误检。实例评估在 IoU ≥ 0.5 的候选中最大化一对一匹配数量。可用 `--iou-threshold` 修改阈值，取值范围为 (0, 1]。分母为零的指标写为 JSON `null`。
+
+使用 MCP 时，通过 `process` 在 CPU 上评估。路径相对于工作区，每份输入最多 2,097,152 个体素。`source` 指向人工标注，`mode` 指定类别。预检通过后设置 `execute=true` 写入报告。
+
+```json
+{
+  "operation": "vesicle",
+  "parameters": {
+    "action": "evaluate",
+    "mode": "small",
+    "source": "gt-small.h5",
+    "prediction": "results/small/final.h5",
+    "output": "eval-small-mcp",
+    "iou_threshold": 0.5
+  },
+  "execute": false
+}
+```
 
 ## 设计选择 · 为什么先全局合并预测，再执行实例分割与去重
 {: #design-choice}

@@ -7,7 +7,7 @@ permalink: /en/vesicle/
 
 # Segment Large and Small Vesicles
 
-`connectio-vesicle` performs 3D instance segmentation of **large** and **small** synaptic vesicles on `8 nm` isotropic single-channel `uint8` EM volumes. The two pipelines can run independently or sequentially so large-vesicle predictions automatically veto overlapping small-vesicle candidates. External model weights are verified against the packaged SHA-256 manifest (`connectio/vesicle_segmentation/models/default/sha256.json`) before any computation starts.
+`connectio-vesicle` performs 3D instance segmentation of **large** and **small** synaptic vesicles on `8 nm` isotropic single-channel `uint8` EM volumes. The two pipelines can run independently or sequentially so large-vesicle predictions automatically veto overlapping small-vesicle candidates. External model weights are verified against the packaged SHA-256 manifest (`connectio/vesicle_segmentation/models/default/sha256.json`) before inference starts.
 
 ## 1. Install Dependencies and Verify External Weights
 
@@ -116,6 +116,42 @@ When `connectio-mcp` is launched with `--checkpoints /path/to/checkpoints/upload
 ```
 
 Preflight (`execute=false`) checks `8 × 8 × 8 nm` calibration, `uint8` dtype, the `2,097,152`-voxel preview cap, minimum window dimensions, and SHA-256 digests of the required weight files before writing any output.
+
+## 6. Quantitative evaluation
+
+Use independent, fully annotated ground truth for **one class per report**. Evaluate both classes from a paired run with two calls. Evaluation reads existing labels on CPU and needs no weights. Each output directory must be new.
+
+```bash
+connectio-vesicle evaluate --kind large --gt gt-large.h5 \
+  --prediction results/large/final.h5 --output eval-large --backend local
+connectio-vesicle evaluate --kind small --gt gt-small.h5 \
+  --prediction results/small/final.h5 --output eval-small --backend local
+```
+
+Use 3D integer labels on the same fully annotated 8 nm grid. Each positive ID represents one object. Zero is background. ID values need not match between inputs.
+
+- HDF5 defaults to `label`, ZYX, 8 nm and zero offset. The label dataset's `axis_order` describes its axes.
+- For Zarr, pass `--gt gt.zarr --prediction results/prediction.zarr`. The default key is `volumes/vesicles_large` or `volumes/vesicles_small` according to `--kind`. Zarr requires `resolution=[8,8,8]` in nm and declared axes or an explicit axis order. Missing offsets default to zero.
+- Override keys with `--gt-dataset` and `--seg-dataset` or specify `--gt-axes` and `--seg-axes` (`xyz` or `zyx`). Shapes and offsets must agree after conversion to ZYX.
+
+Each `metrics.json` reports foreground **Dice and IoU**, including false positives on background, and instance **precision, recall, F1, TP, FP and FN**. Matching maximizes the number of one-to-one pairs with IoU ≥ 0.5. Use `--iou-threshold` to change the cutoff within (0, 1]. Undefined ratios are JSON `null`.
+
+For MCP, call `process` on CPU with workspace-relative paths. Each input can contain up to 2,097,152 voxels. Use `source` for ground truth and `mode` for the class. Set `execute=true` after preflight to write the report.
+
+```json
+{
+  "operation": "vesicle",
+  "parameters": {
+    "action": "evaluate",
+    "mode": "small",
+    "source": "gt-small.h5",
+    "prediction": "results/small/final.h5",
+    "output": "eval-small-mcp",
+    "iou_threshold": 0.5
+  },
+  "execute": false
+}
+```
 
 ## Design choice · Merge predictions before global instance labeling
 {: #design-choice}
