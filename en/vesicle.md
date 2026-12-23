@@ -41,6 +41,15 @@ Under the default Slurm backend, `run-config`, `run`, and `tile` request a GPU a
 
 Use a new `output_dir` for each run. Preflight checks the settings, input geometry, required weights and destination before copying Zarr data. With `mode=small`, set the top-level `large_h5` in `vesicle.json` to a registered `large/final.h5` to exclude overlapping small vesicles. Relative paths in the configuration resolve from its directory. Alternatively, pass `--large previous/large/final.h5` to `run-config --mode small`. Paired runs use their own large labels.
 
+Use the same overrides for preflight and execution.
+
+```bash
+connectio-vesicle inspect --config runs/vesicle/vesicle.json --mode small --large-h5 previous/large/final.h5 --backend local
+connectio-vesicle run-config --config runs/vesicle/vesicle.json --mode small --large previous/large/final.h5 --zarr-format 3
+```
+
+Both commands accept `--large` and `--large-h5`. An explicit `--mode large` or `--mode both` ignores a saved `large_h5`. Set `large.halo` to at least `[8, 64, 64]` in ZYX order. Labels are exported one chunk at a time, including for XYZ inputs. When `--zarr-format` is omitted, `CONNECTIO_ZARR_FORMAT` selects the default.
+
 The large labels must be a ZYX integer `label` stack from the same raw volume. New Zarr runs record the original store and dataset. For older results that only identify a temporary HDF5 input, use that run's original `input_raw.h5` with dataset `raw` and the original axis order. The external large-label plan is independent of the small-label plan. Intermediate files within each run must match their own plan.
 
 ### Available Small-Vesicle Profiles

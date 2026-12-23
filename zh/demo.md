@@ -11,7 +11,7 @@ permalink: /zh/demo/
 
 > 请用 ConnectIO 的 demo 工具运行 basic 演示，把结果保存在“首次演示”新目录，完成后给我报告路径和质检结果。
 
-只需发出这一次请求。即使工作区为空，工具也会自动准备四张随软件提供的 32 × 32 灰度切片。演示只使用本地 CPU，不会读取你的样本、提交 Slurm 作业或联网下载权重。
+只需发出这一次请求。即使工作区为空，工具也会自动准备四张随软件提供的 32 × 32 灰度切片。演示只使用本地 CPU，不提交 Slurm 作业或联网下载权重。省略 `source` 时只使用内置数据。
 
 ## 选择演示
 
@@ -39,6 +39,12 @@ permalink: /zh/demo/
 - `basic` 生成的体积为 XYZ 32 × 32 × 4，裁剪为 20 × 12 × 3。合成配准样本的校正量为 X 方向 +5、Y 方向 −3 像素。质检图位于 `qc/`。
 - `evaluation` 的预期结果包括 VOI split 为 1 bit、VOI merge 为 0、Rand split 为 1/3、Rand merge 为 1，突触双端容限为 400 nm 时 F1 为 0.5，以及线粒体 IoU 为 0.75 时 AP50 和 AP75 均为 1、mAP50:95 为 0.6。它们用于验证算法实现，不能用于评判预训练模型的精度。
 - `full` 分别构造 `raw-30.zarr`（XYZ 8 × 8 × 30 nm）和 `raw-8.zarr`（8 nm 等距）。这两种假定标定只用于演示。真实数据请使用采集记录。四张小图可能产生空分割或空配对表，神经元连通分量数也不能视为已确认的神经元数。
+
+## 预览自己的线粒体数据
+
+ConnectIO 提供 `files`、`operations`、`process`、`jobs`、`demo` 五个主要 MCP 工具。向 `demo` 传入 `{"preset":"mitochondria","source":"sample.zarr","output":"preview"}` 即可预检工作区内的样本。只有这个预设接受 `source`。数据集 `volumes/raw` 应为 XYZ 轴序、`uint8` 类型，体素间距为 8 × 8 × 30 nm，尺寸不超过 128 × 128 × 8 体素。输出目录须为工作区顶层的新目录。
+
+加入 `"execute":true` 即可在 CPU 上运行，返回与原图对齐的标签路径和实例数。上文的报告文件仅适用于内置数据。旧版 `mitochondria` 别名仍接受 `source` 和 `output`。如需 GPU 推理，请在已启用 Slurm 和 GPU 的服务上通过 `process` 调用 `mito-run`。
 
 ## 管理员接入
 

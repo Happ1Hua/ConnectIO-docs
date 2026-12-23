@@ -11,7 +11,7 @@ Start with **basic**. In a client connected to the ConnectIO MCP server, ask
 
 > Run the basic ConnectIO demo in a new folder named first-run. Tell me where to find the report and whether quality control passed.
 
-One request is enough. The tool prepares four bundled 32 × 32 grayscale slices even in an empty workspace. All presets run on the local CPU. They leave your samples alone, submit no Slurm jobs and download no weights.
+One request is enough. The tool prepares four bundled 32 × 32 grayscale slices even in an empty workspace. All presets run on the local CPU. They submit no Slurm jobs and download no weights. They read bundled data unless you specify `source`.
 
 ## Choose a preset
 
@@ -39,6 +39,12 @@ The default output is `demo-<preset>`. Choose a fresh top-level folder for each 
 - **Basic** produces a 32 × 32 × 4 XYZ volume and a 20 × 12 × 3 crop. The synthetic registration check recovers a correction of +5 pixels in X and −3 in Y. See `qc/` for plots.
 - **Evaluation** expects VOI split of 1 bit, VOI merge of 0, Rand split of 1/3 and Rand merge of 1. The directed pairs give F1 of 0.5 at a 400 nm tolerance per endpoint. A mitochondrial instance at IoU 0.75 gives AP50 and AP75 of 1 and mAP50:95 of 0.6. These synthetic checks establish that the metrics work. They say nothing about pretrained model accuracy.
 - **Full** creates separate illustrative grids in `raw-30.zarr` (XYZ 8 × 8 × 30 nm) and `raw-8.zarr` (isotropic 8 nm). Use acquisition metadata for real data. A tiny sample can yield zero instances or an empty synapse table. Connected components are preliminary segments.
+
+## Preview your own mitochondria volume
+
+ConnectIO provides five primary MCP tools (`files`, `operations`, `process`, `jobs` and `demo`). Pass `{"preset":"mitochondria","source":"sample.zarr","output":"preview"}` to `demo` to check a workspace volume. Only this preset accepts `source`. Use an XYZ `uint8` dataset at `volumes/raw` with 8 × 8 × 30 nm spacing, up to 128 × 128 × 8 voxels. Choose a new top-level output directory.
+
+Add `"execute":true` to run on the CPU. The response includes the aligned label path and instance count. The report files described above apply to bundled data only. The legacy `mitochondria` alias still accepts `source` and `output`. For GPU inference, use `process` with `mito-run` on a server configured for Slurm and GPU jobs.
 
 ## Configure a client
 

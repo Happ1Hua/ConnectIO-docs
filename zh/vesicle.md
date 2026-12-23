@@ -41,6 +41,15 @@ connectio-vesicle run-config --config runs/vesicle/vesicle.json --mode both --pr
 
 每次运行请使用新的 `output_dir`。复制 Zarr 数据前会检查配置、输入几何信息、所需权重和输出目录。单独运行小囊泡分割时，可在 `vesicle.json` 中设置 `mode` 为 `small`，并将顶层字段 `large_h5` 指向已配准的 `large/final.h5`，用于排除与大囊泡重叠的小囊泡。配置内的相对路径以配置文件所在目录为准。也可在 `run-config --mode small` 后传入 `--large previous/large/final.h5`。联合模式自动使用本次生成的大囊泡标签。
 
+预检和执行可以使用相同的覆盖参数。
+
+```bash
+connectio-vesicle inspect --config runs/vesicle/vesicle.json --mode small --large-h5 previous/large/final.h5 --backend local
+connectio-vesicle run-config --config runs/vesicle/vesicle.json --mode small --large previous/large/final.h5 --zarr-format 3
+```
+
+两个命令均接受 `--large` 和 `--large-h5`。显式指定 `--mode large` 或 `--mode both` 时会忽略配置中的 `large_h5`。`large.halo` 按 ZYX 顺序至少为 `[8, 64, 64]`。标签按块导出，XYZ 输入也无需整卷转置。省略 `--zarr-format` 时可通过 `CONNECTIO_ZARR_FORMAT` 指定默认格式。
+
 大囊泡文件中的 `label` 应为同一原始体积的 ZYX 整数标签。新版 Zarr 流程会记录原始存储路径与数据集。若旧结果只记录了临时 HDF5 输入，请使用原运行目录中的 `input_raw.h5`、数据集 `raw` 和当时的轴序。大小囊泡各自使用独立的计划，同一流程内的所有中间文件都必须与对应计划匹配。
 
 ### 小囊泡三种配置（Profile）对比
