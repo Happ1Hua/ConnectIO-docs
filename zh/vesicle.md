@@ -39,6 +39,10 @@ connectio-vesicle run-config --config runs/vesicle/vesicle.json --mode both --pr
 
 在默认 Slurm 后端下，`run-config`、`run` 与 `tile` 会自动申请 GPU 分区（传入 `--device cpu` 则改用 CPU）；若囊泡依赖安装在独立的 Conda 环境中，可通过环境变量 `CONNECTIO_VESICLE_ENV` 指定该环境名称。
 
+每次运行请使用新的 `output_dir`。复制 Zarr 数据前会检查配置、输入几何信息、所需权重和输出目录。单独运行小囊泡分割时，可在 `vesicle.json` 中设置 `mode` 为 `small`，并将顶层字段 `large_h5` 指向已配准的 `large/final.h5`，用于排除与大囊泡重叠的小囊泡。配置内的相对路径以配置文件所在目录为准。也可在 `run-config --mode small` 后传入 `--large previous/large/final.h5`。联合模式自动使用本次生成的大囊泡标签。
+
+大囊泡文件中的 `label` 应为同一原始体积的 ZYX 整数标签。新版 Zarr 流程会记录原始存储路径与数据集。若旧结果只记录了临时 HDF5 输入，请使用原运行目录中的 `input_raw.h5`、数据集 `raw` 和当时的轴序。大小囊泡各自使用独立的计划，同一流程内的所有中间文件都必须与对应计划匹配。
+
 ### 小囊泡三种配置（Profile）对比
 
 | Profile | 使用权重 | 适用场景 |

@@ -39,6 +39,10 @@ connectio-vesicle run-config --config runs/vesicle/vesicle.json --mode both --pr
 
 Under the default Slurm backend, `run-config`, `run`, and `tile` request a GPU allocation unless `--device cpu` is passed (set `CONNECTIO_VESICLE_ENV` to target a dedicated vesicle Conda environment if different from `CONNECTIO_SEGMENTATION_ENV`).
 
+Use a new `output_dir` for each run. Preflight checks the settings, input geometry, required weights and destination before copying Zarr data. With `mode=small`, set the top-level `large_h5` in `vesicle.json` to a registered `large/final.h5` to exclude overlapping small vesicles. Relative paths in the configuration resolve from its directory. Alternatively, pass `--large previous/large/final.h5` to `run-config --mode small`. Paired runs use their own large labels.
+
+The large labels must be a ZYX integer `label` stack from the same raw volume. New Zarr runs record the original store and dataset. For older results that only identify a temporary HDF5 input, use that run's original `input_raw.h5` with dataset `raw` and the original axis order. The external large-label plan is independent of the small-label plan. Intermediate files within each run must match their own plan.
+
 ### Available Small-Vesicle Profiles
 
 | Profile | Weights Used | When to Choose |
